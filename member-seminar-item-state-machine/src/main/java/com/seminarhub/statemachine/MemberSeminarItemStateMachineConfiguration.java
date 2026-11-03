@@ -9,6 +9,7 @@ import com.seminarhub.statemachine.action.FullCancelAction;
 import com.seminarhub.statemachine.action.CreateAction;
 import com.seminarhub.statemachine.action.ConfirmPaymentAction;
 import com.seminarhub.statemachine.action.PartialCancelAction;
+import com.seminarhub.statemachine.action.RecordStatusHistoryAction;
 import com.seminarhub.statemachine.context.TransitionExecutionContext;
 import com.seminarhub.statemachine.event.MemberSeminarItemEvent;
 import com.seminarhub.statemachine.guard.FullCancelGuard;
@@ -30,6 +31,7 @@ public class MemberSeminarItemStateMachineConfiguration {
     private final FullCancelAction fullCancelAction;
     private final PartialCancelGuard partialCancelGuard;
     private final PartialCancelAction partialCancelAction;
+    private final RecordStatusHistoryAction recordStatusHistoryAction;
 
     @Bean
     public StateMachineBuilder<
@@ -76,6 +78,10 @@ public class MemberSeminarItemStateMachineConfiguration {
                 .on(MemberSeminarItemEvent.PARTIAL_CANCEL)
                 .when(partialCancelGuard)
                 .perform(partialCancelAction);
+
+        builder.onEntry(MemberSeminarItemStatus.ORDERED).perform(recordStatusHistoryAction);
+        builder.onEntry(MemberSeminarItemStatus.PAID).perform(recordStatusHistoryAction);
+        builder.onEntry(MemberSeminarItemStatus.CANCELLED).perform(recordStatusHistoryAction);
 
         return builder;
     }

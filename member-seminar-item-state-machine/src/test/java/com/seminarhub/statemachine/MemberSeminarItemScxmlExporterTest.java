@@ -20,6 +20,7 @@ import com.seminarhub.statemachine.action.FullCancelAction;
 import com.seminarhub.statemachine.action.CreateAction;
 import com.seminarhub.statemachine.action.ConfirmPaymentAction;
 import com.seminarhub.statemachine.action.PartialCancelAction;
+import com.seminarhub.statemachine.action.RecordStatusHistoryAction;
 import com.seminarhub.statemachine.guard.FullCancelGuard;
 import com.seminarhub.statemachine.guard.CreateGuard;
 import com.seminarhub.statemachine.guard.ConfirmPaymentGuard;
@@ -43,13 +44,14 @@ class MemberSeminarItemScxmlExporterTest {
         MemberSeminarItemStateMachineConfiguration configuration =
                 new MemberSeminarItemStateMachineConfiguration(
                         new CreateGuard(),
-                        new CreateAction(itemService, historyService),
+                        new CreateAction(itemService),
                         new ConfirmPaymentGuard(paymentService),
-                        new ConfirmPaymentAction(historyService),
+                        new ConfirmPaymentAction(),
                         new FullCancelGuard(itemService),
-                        new FullCancelAction(itemService, historyService),
+                        new FullCancelAction(itemService),
                         new PartialCancelGuard(),
-                        new PartialCancelAction(itemService, historyService));
+                        new PartialCancelAction(itemService),
+                        new RecordStatusHistoryAction(historyService));
         MemberSeminarItemScxmlExporter exporter = new MemberSeminarItemScxmlExporter(
                 configuration.memberSeminarItemStateMachineBuilder());
 
@@ -73,6 +75,12 @@ class MemberSeminarItemScxmlExporterTest {
         for (int index = 0; index < states.getLength(); index++) {
             Element state = (Element) states.item(index);
             stateIds.add(state.getAttribute("id"));
+            NodeList entryHandlers = state.getElementsByTagNameNS(SCXML_NAMESPACE, "onentry");
+            assertEquals(1, entryHandlers.getLength());
+            Element entryHandler = (Element) entryHandlers.item(0);
+            NodeList scripts = entryHandler.getElementsByTagNameNS(SCXML_NAMESPACE, "script");
+            assertEquals(1, scripts.getLength());
+            assertEquals("RecordStatusHistoryAction();", scripts.item(0).getTextContent());
         }
         assertEquals(3, states.getLength());
         assertEquals(Set.of("ORDERED", "PAID", "CANCELLED"), stateIds);

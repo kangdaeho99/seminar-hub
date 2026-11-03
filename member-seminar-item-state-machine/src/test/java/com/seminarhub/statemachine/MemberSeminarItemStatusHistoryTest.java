@@ -20,7 +20,6 @@ import static org.mockito.Mockito.when;
 import org.junit.jupiter.api.Test;
 import org.squirrelframework.foundation.exception.TransitionException;
 import org.squirrelframework.foundation.fsm.StateMachineBuilder;
-import org.squirrelframework.foundation.fsm.StateMachineBuilderFactory;
 
 import com.seminarhub.domain.payment.service.PaymentService;
 import com.seminarhub.domain.seminar.domain.MemberSeminarItem;
@@ -31,6 +30,7 @@ import com.seminarhub.statemachine.action.ConfirmPaymentAction;
 import com.seminarhub.statemachine.action.CreateAction;
 import com.seminarhub.statemachine.action.FullCancelAction;
 import com.seminarhub.statemachine.action.PartialCancelAction;
+import com.seminarhub.statemachine.action.RecordStatusHistoryAction;
 import com.seminarhub.statemachine.context.ConfirmPaymentContext;
 import com.seminarhub.statemachine.context.CreateContext;
 import com.seminarhub.statemachine.context.TransitionExecutionContext;
@@ -105,24 +105,24 @@ class MemberSeminarItemStatusHistoryTest {
     }
 
     @Test
-    void recordsInternalTransitionEvenWhenStatusDoesNotChange() {
-        MemberSeminarItem item = item(PAID);
-        var builder = builder();
+    void doesNotRecordInternalTransitionButStillExecutesItsAction() {
+        MemberSeminarItem item = mock(MemberSeminarItem.class);
+        var builder = configuredBuilder();
         builder.internalTransition().within(PAID).on(CONFIRM_PAYMENT)
-                .perform(new ConfirmPaymentAction(historyService));
+                .perform(new ConfirmPaymentAction());
 
         builder.newStateMachine(PAID).fire(CONFIRM_PAYMENT, context(item));
 
-        verify(historyService).record(item, PAID);
-        verifyNoMoreInteractions(historyService);
+        verify(item).changeStatus(PAID);
+        verifyNoInteractions(historyService);
     }
 
     @Test
     void recordsExternalSelfTransitionOnce() {
         MemberSeminarItem item = item(PAID);
-        var builder = builder();
+        var builder = configuredBuilder();
         builder.externalTransition().from(PAID).to(PAID).on(CONFIRM_PAYMENT)
-                .perform(new ConfirmPaymentAction(historyService));
+                .perform(new ConfirmPaymentAction());
 
         builder.newStateMachine(PAID).fire(CONFIRM_PAYMENT, context(item));
 
@@ -163,10 +163,8 @@ class MemberSeminarItemStatusHistoryTest {
     void doesNotRecordWhenTransitionActionFails() {
         MemberSeminarItem item = mock(MemberSeminarItem.class);
         doThrow(new IllegalStateException("action failed")).when(item).changeStatus(PAID);
-        var builder = builder();
-        builder.externalTransition().from(ORDERED).to(PAID).on(CONFIRM_PAYMENT)
-                .perform(new ConfirmPaymentAction(historyService));
-        var machine = builder.newStateMachine(ORDERED);
+        when(paymentService.existsSuccessfulPayment(item.getId())).thenReturn(true);
+        var machine = configuredBuilder().newStateMachine(ORDERED);
 
         assertThrows(TransitionException.class, () -> machine.fire(CONFIRM_PAYMENT, context(item)));
 
@@ -199,21 +197,28 @@ class MemberSeminarItemStatusHistoryTest {
         verifyNoInteractions(historyService);
     }
 
-    private StateMachineBuilder<MemberSeminarItemStateMachine, MemberSeminarItemStatus,
-            MemberSeminarItemEvent, TransitionExecutionContext> configuredBuilder() {
-        return new MemberSeminarItemStateMachineConfiguration(
-                new CreateGuard(), new CreateAction(itemService, historyService),
-                new ConfirmPaymentGuard(paymentService), new ConfirmPaymentAction(historyService),
-                new FullCancelGuard(itemService), new FullCancelAction(itemService, historyService),
-                new PartialCancelGuard(), new PartialCancelAction(itemService, historyService)
-        ).memberSeminarItemStateMachineBuilder();
+    @Test
+    void startingAtAnExistingStateDoesNotWriteHistory() {
+        for (MemberSeminarItemStatus status : new MemberSeminarItemStatus[] {
+                ORDERED, PAID, MemberSeminarItemStatus.CANCELLED}) {
+            var machine = configuredBuilder().newStateMachine(status);
+
+            machine.start(context(item(status)));
+
+            assertEquals(status, machine.getCurrentState());
+        }
+        verifyNoInteractions(historyService);
     }
 
     private StateMachineBuilder<MemberSeminarItemStateMachine, MemberSeminarItemStatus,
-            MemberSeminarItemEvent, TransitionExecutionContext> builder() {
-        return StateMachineBuilderFactory.create(
-                MemberSeminarItemStateMachine.class, MemberSeminarItemStatus.class,
-                MemberSeminarItemEvent.class, TransitionExecutionContext.class);
+            MemberSeminarItemEvent, TransitionExecutionContext> configuredBuilder() {
+        return new MemberSeminarItemStateMachineConfiguration(
+                new CreateGuard(), new CreateAction(itemService),
+                new ConfirmPaymentGuard(paymentService), new ConfirmPaymentAction(),
+                new FullCancelGuard(itemService), new FullCancelAction(itemService),
+                new PartialCancelGuard(), new PartialCancelAction(itemService),
+                new RecordStatusHistoryAction(historyService)
+        ).memberSeminarItemStateMachineBuilder();
     }
 
     private MemberSeminarItem item(MemberSeminarItemStatus status) {
