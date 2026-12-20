@@ -6,7 +6,6 @@ import com.seminarhub.monitoring.protocol.MonitoringMessage;
 import com.seminarhub.monitoring.protocol.Subscribe;
 import com.seminarhub.monitoring.protocol.ViewerSignal;
 import com.seminarhub.monitoring.protocol.ViewerSignalList;
-import io.netty.channel.Channel;
 import java.io.DataInputStream;
 import java.io.IOException;
 import java.io.OutputStream;
@@ -22,9 +21,8 @@ class MonitoringApplicationTest {
     @Test
     @Timeout(10)
     void sendsTheSameSignalListToBothSubscribers() throws Exception {
-        try (MonitoringApplication monitoringApplication = new MonitoringApplication()) {
-            Channel channelServer = monitoringApplication.bind(0);
-            InetSocketAddress inetSocketAddress = (InetSocketAddress) channelServer.localAddress();
+        try (TestMonitoringServer server = new TestMonitoringServer()) {
+            InetSocketAddress inetSocketAddress = server.address();
             try (Socket socketFirst = new Socket(inetSocketAddress.getAddress(), inetSocketAddress.getPort());
                  Socket socketSecond = new Socket(inetSocketAddress.getAddress(), inetSocketAddress.getPort());
                  Socket socketPublisher = new Socket(inetSocketAddress.getAddress(), inetSocketAddress.getPort())) {

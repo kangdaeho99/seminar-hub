@@ -11,12 +11,13 @@ dependencies {
     implementation libs.nettyHandler
 
     testImplementation libs.bootStarterTest
-    testImplementation project(':live-monitoring:netty-server')
+    testImplementation testFixtures(project(':live-monitoring:netty-server'))
     testRuntimeOnly libs.junitPlatformLauncher
 }
 
 test {
     useJUnitPlatform()
+    mustRunAfter ':live-monitoring:client:test', ':live-monitoring:netty-server:test' // TCP 8080 공유
 }
 
 jar {

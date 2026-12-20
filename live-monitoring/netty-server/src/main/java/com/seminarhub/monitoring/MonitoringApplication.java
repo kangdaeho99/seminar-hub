@@ -2,68 +2,61 @@ package com.seminarhub.monitoring;
 
 import com.seminarhub.monitoring.model.ViewerSignalStore;
 import com.seminarhub.monitoring.protocol.MonitoringMessage;
-import com.seminarhub.monitoring.protocol.ViewerSignalList;
-import com.seminarhub.monitoring.tcp.MonitoringChannelInitializer;
+import com.seminarhub.monitoring.tcp.ViewerSignalHandler;
 import io.netty.bootstrap.ServerBootstrap;
 import io.netty.channel.Channel;
+import io.netty.channel.ChannelInitializer;
 import io.netty.channel.ChannelOption;
+import io.netty.channel.EventLoop;
 import io.netty.channel.EventLoopGroup;
 import io.netty.channel.MultiThreadIoEventLoopGroup;
 import io.netty.channel.group.ChannelGroup;
 import io.netty.channel.group.DefaultChannelGroup;
 import io.netty.channel.nio.NioIoHandler;
 import io.netty.channel.socket.nio.NioServerSocketChannel;
-import io.netty.util.concurrent.DefaultEventExecutorGroup;
-import io.netty.util.concurrent.EventExecutorGroup;
-import io.netty.util.concurrent.ScheduledFuture;
+import io.netty.handler.codec.LengthFieldBasedFrameDecoder;
+import io.netty.handler.codec.LengthFieldPrepender;
+import io.netty.handler.codec.protobuf.ProtobufDecoder;
+import io.netty.handler.codec.protobuf.ProtobufEncoder;
 import java.time.Instant;
 import java.util.concurrent.TimeUnit;
 
-public final class MonitoringApplication implements AutoCloseable {
-
-    private final EventLoopGroup eventLoopGroup = new MultiThreadIoEventLoopGroup(6, NioIoHandler.newFactory());
-    private final ChannelGroup channelGroupAll = new DefaultChannelGroup(eventLoopGroup.next(), true);
-    private final ChannelGroup channelGroupSubscribers = new DefaultChannelGroup(eventLoopGroup.next());
-    private final EventExecutorGroup eventExecutorGroupProcessing = new DefaultEventExecutorGroup(1);
-    private final ViewerSignalStore viewerSignalStore = new ViewerSignalStore();
+public final class MonitoringApplication {
 
     public static void main(String[] args) throws InterruptedException {
-        try (MonitoringApplication monitoringApplication = new MonitoringApplication()) {
-            Channel channelServer = monitoringApplication.bind(8080);
-            Runtime.getRuntime().addShutdownHook(new Thread(monitoringApplication::close));
-            System.out.println("Netty TCP server listening on " + channelServer.localAddress());
-            channelServer.closeFuture().sync();
+        EventLoopGroup eventLoops = new MultiThreadIoEventLoopGroup(6, NioIoHandler.newFactory());
+        try {
+            EventLoop processing = eventLoops.next();
+            ChannelGroup subscribers = new DefaultChannelGroup(processing);
+            ViewerSignalStore store = new ViewerSignalStore();
+
+            Channel server = new ServerBootstrap()
+                .group(eventLoops)
+                .channel(NioServerSocketChannel.class)
+                .childHandler(new ChannelInitializer<>() {
+                    @Override
+                    protected void initChannel(Channel client) {
+                        client.pipeline().addLast(
+                            new LengthFieldBasedFrameDecoder(4096 + Integer.BYTES, 0, Integer.BYTES, 0, Integer.BYTES),
+                            new ProtobufDecoder(MonitoringMessage.getDefaultInstance()),
+                            new LengthFieldPrepender(Integer.BYTES),
+                            new ProtobufEncoder(),
+                            new ViewerSignalHandler(store, subscribers, processing));
+                    }
+                })
+                .childOption(ChannelOption.AUTO_READ, false)
+                .bind("127.0.0.1", 8080).sync().channel();
+
+            processing.scheduleAtFixedRate(() -> {
+                MonitoringMessage snapshot = MonitoringMessage.newBuilder()
+                    .setViewerSignalList(store.snapshotViewerSignals(Instant.now())).build();
+                subscribers.writeAndFlush(snapshot);
+            }, 1, 1, TimeUnit.SECONDS);
+
+            System.out.println("Netty TCP server listening on " + server.localAddress());
+            server.closeFuture().sync();
+        } finally {
+            eventLoops.shutdownGracefully(0, 5, TimeUnit.SECONDS).syncUninterruptibly();
         }
-    }
-
-    public Channel bind(int port) throws InterruptedException {
-        Channel channelServer = new ServerBootstrap()
-            .group(eventLoopGroup)
-            .channelFactory(NioServerSocketChannel::new)
-            .childHandler(new MonitoringChannelInitializer(
-                channelGroupAll, channelGroupSubscribers, eventExecutorGroupProcessing, viewerSignalStore))
-            .option(ChannelOption.SO_BACKLOG, 128)
-            .childOption(ChannelOption.SO_KEEPALIVE, true)
-            .childOption(ChannelOption.AUTO_READ, false)
-            .bind("127.0.0.1", port).sync().channel();
-
-        channelGroupAll.add(channelServer);
-        ScheduledFuture<?> scheduledFutureSnapshot = eventExecutorGroupProcessing.scheduleAtFixedRate(
-            this::publishViewerSignalSnapshot, 1, 1, TimeUnit.SECONDS);
-        channelServer.closeFuture().addListener(ignored -> scheduledFutureSnapshot.cancel(false));
-        return channelServer;
-    }
-
-    private void publishViewerSignalSnapshot() {
-        ViewerSignalList viewerSignalList = viewerSignalStore.snapshotViewerSignals(Instant.now());
-        channelGroupSubscribers.writeAndFlush(MonitoringMessage.newBuilder()
-            .setViewerSignalList(viewerSignalList).build());
-    }
-
-    @Override
-    public void close() {
-        channelGroupAll.close().awaitUninterruptibly();
-        eventExecutorGroupProcessing.shutdownGracefully(0, 5, TimeUnit.SECONDS).syncUninterruptibly();
-        eventLoopGroup.shutdownGracefully(0, 5, TimeUnit.SECONDS).syncUninterruptibly();
     }
 }

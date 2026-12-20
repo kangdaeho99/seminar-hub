@@ -7,12 +7,10 @@ import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
-import com.seminarhub.monitoring.MonitoringApplication;
+import com.seminarhub.monitoring.TestMonitoringServer;
 import com.seminarhub.monitoring.protocol.MonitoringMessage;
 import com.seminarhub.monitoring.protocol.ViewerSignal;
-import io.netty.channel.Channel;
 import java.io.DataOutputStream;
-import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -23,13 +21,12 @@ import java.util.Iterator;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.annotation.DirtiesContext;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -39,23 +36,22 @@ import tools.jackson.databind.json.JsonMapper;
 class MobileApplicationTest {
 
     private static final JsonMapper JSON_MAPPER = JsonMapper.builder().build();
-    private static final MonitoringApplication MONITORING_APPLICATION = new MonitoringApplication();
-    private static int tcpServerPort;
+    private static TestMonitoringServer tcpServer;
 
     @LocalServerPort
     private int port;
     private final HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
 
-    @DynamicPropertySource
-    static void tcpPort(DynamicPropertyRegistry dynamicPropertyRegistry) throws InterruptedException {
-        Channel channelServer = MONITORING_APPLICATION.bind(0);
-        tcpServerPort = ((InetSocketAddress) channelServer.localAddress()).getPort();
-        dynamicPropertyRegistry.add("monitoring.tcp.port", () -> tcpServerPort);
+    @BeforeAll
+    static void startServer() throws Exception {
+        tcpServer = new TestMonitoringServer();
     }
 
     @AfterAll
     static void stopServer() {
-        MONITORING_APPLICATION.close();
+        if (tcpServer != null) {
+            tcpServer.close();
+        }
     }
 
     @AfterEach
@@ -73,7 +69,7 @@ class MobileApplicationTest {
             assertViewers(7, 0);
 
             try (Socket socketPublisher = new Socket()) {
-                socketPublisher.connect(new InetSocketAddress("127.0.0.1", tcpServerPort), 2_000);
+                socketPublisher.connect(tcpServer.address(), 2_000);
                 DataOutputStream dataOutputStream = new DataOutputStream(socketPublisher.getOutputStream());
                 report(dataOutputStream, 7, 42);
                 report(dataOutputStream, 8, 42);
@@ -92,7 +88,7 @@ class MobileApplicationTest {
                     awaitViewers(iteratorSameSeminar, 7, 2);
                     assertViewers(7, 2);
 
-                    MONITORING_APPLICATION.close();
+                    tcpServer.close();
                     awaitViewers(iteratorSeminar7, 7, null);
                     awaitViewers(iteratorSameSeminar, 7, null);
                     awaitViewers(iteratorSeminar8, 8, null);

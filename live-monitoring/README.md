@@ -5,18 +5,18 @@ Netty 클라이언트가 시청자마다 TCP 연결 하나를 유지하며 모�
 ## Netty 서버의 처리 흐름
 
 ```text
-MonitoringApplication                  127.0.0.1:8080에서 TCP 연결 수락
+MonitoringApplication.main()           127.0.0.1:8080에서 TCP 연결 수락
     ↓
-tcp/MonitoringChannelInitializer       길이 헤더와 Protobuf 코덱, 수신 핸들러 등록
+ChannelInitializer.initChannel()       길이 헤더와 Protobuf 코덱, 수신 핸들러 등록
     ↓
 tcp/ViewerSignalHandler                시청 신호 기록 또는 구독 채널 등록
     ↓
 model/ViewerSignalStore                세미나와 회원별 마지막 수신 시각 보관
 ```
 
-[Netty 서버](netty-server/src/main/java/com/seminarhub/monitoring/tcp/MonitoringChannelInitializer.java)와 [모바일 서버](mobile/src/main/java/com/seminarhub/monitoring/mobile/MonitoringSubscriber.java)는 각각 파이프라인을 구성합니다. 두 서버 모두 4바이트 빅엔디언 헤더에 [Protobuf 본문](protocol/src/main/proto/monitoring.proto)의 길이를 기록합니다. Netty 서버는 최대 4 KiB의 요청을, 모바일 서버는 최대 16 MiB의 목록을 받습니다.
+[Netty 서버](netty-server/src/main/java/com/seminarhub/monitoring/MonitoringApplication.java)와 [모바일 서버](mobile/src/main/java/com/seminarhub/monitoring/mobile/MonitoringSubscriber.java)는 각각 파이프라인을 구성합니다. 두 서버 모두 4바이트 빅엔디언 헤더에 [Protobuf 본문](protocol/src/main/proto/monitoring.proto)의 길이를 기록합니다. Netty 서버는 최대 4 KiB의 요청을, 모바일 서버는 최대 16 MiB의 목록을 받습니다.
 
-두 서버의 Netty I/O 그룹 크기는 각각 6입니다. 모바일의 구독 연결 하나는 이 중 한 이벤트 루프에서 처리합니다.
+두 서버의 Netty I/O 그룹 크기는 각각 6입니다. Netty 서버는 이 중 한 이벤트 루프에서 시청 신호 기록과 스냅샷 생성을 순서대로 처리합니다. 모바일 서버도 구독 연결 하나를 한 이벤트 루프에서 처리합니다.
 
 - 클라이언트는 `ViewerSignal`에 `seminar_id`와 `member_id`를 담아 보냅니다. 같은 회원이 같은 세미나에서 신호를 다시 보내면 마지막 수신 시각만 갱신합니다.
 - 모바일 서버는 연결 직후 `Subscribe`를 한 번 보냅니다.
@@ -68,4 +68,4 @@ data:{"seminarId":1,"available":true,"viewerCount":1000}
 
 시청 신호가 모두 만료되면 인원은 0명이 됩니다. 첫 현황을 받기 전이나 TCP 연결이 끊긴 동안 조회 API는 HTTP 503을 반환하고 SSE는 `available: false`, `viewerCount: null`을 알립니다. 모바일 서버는 연결이 복구되면 자동으로 다시 구독합니다.
 
-Netty 서버와 시청자 클라이언트는 TCP 8080을 사용합니다. 모바일 서버도 기본적으로 `127.0.0.1:8080`에 접속하며, 통합 테스트에서는 `monitoring.tcp.port`로 임시 포트를 지정합니다. 클라이언트 테스트는 8080을 사용하므로 서버를 종료한 상태에서 실행합니다.
+Netty 서버는 `127.0.0.1:8080`에서만 연결을 받습니다. 테스트 전에 로컬 서버를 종료해 8080 포트를 비워 주세요. 세 모듈을 함께 테스트하면 Gradle이 클라이언트, Netty 서버, 모바일 순으로 테스트를 실행합니다.
