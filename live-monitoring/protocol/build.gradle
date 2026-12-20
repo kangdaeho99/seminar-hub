@@ -1,0 +1,20 @@
+plugins {
+    id 'java-library'
+    alias(libs.plugins.protobuf)
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+protobuf {
+    protoc {
+        artifact = libs.protoc.get().toString()
+    }
+}
+
+dependencies {
+    api libs.protobuf.java
+}

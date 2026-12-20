@@ -1,0 +1,28 @@
+plugins {
+    id 'application'
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+application {
+    mainClass = 'com.seminarhub.monitoring.MonitoringApplication'
+}
+
+dependencies {
+    implementation project(':live-monitoring:protocol')
+    implementation libs.nettyTransport
+    implementation libs.nettyCodecBase
+    implementation libs.nettyCodecProtobuf
+
+    testImplementation platform(libs.springBootBom)
+    testImplementation libs.junitJupiter
+    testRuntimeOnly libs.junitPlatformLauncher
+}
+
+test {
+    useJUnitPlatform()
+}

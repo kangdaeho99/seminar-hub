@@ -1,0 +1,25 @@
+plugins {
+    id 'application'
+}
+
+application {
+    mainClass = 'com.seminarhub.monitoring.client.ViewerClient'
+}
+
+dependencies {
+    implementation project(':live-monitoring:protocol')
+
+    testImplementation platform(libs.springBootBom)
+    testImplementation libs.junitJupiter
+    testRuntimeOnly libs.junitPlatformLauncher
+}
+
+test {
+    useJUnitPlatform()
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}

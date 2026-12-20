@@ -1,0 +1,39 @@
+syntax = "proto3";
+
+package seminarhub.monitoring;
+
+import "google/protobuf/timestamp.proto";
+
+option java_package = "com.seminarhub.monitoring.protocol";
+option java_multiple_files = true;
+option java_outer_classname = "MonitoringProtocol";
+
+// Each TCP frame carries exactly one MonitoringMessage.
+message MonitoringMessage {
+  oneof payload {
+    ViewerSignal signal = 1;
+    SubscribeActiveViewers subscribe = 2;
+    ViewerSnapshot snapshot = 3;
+  }
+}
+
+message ViewerSignal {
+  int64 seminar_id = 1;
+  int64 member_id = 2;
+}
+
+message SubscribeActiveViewers {}
+
+message ViewerSnapshot {
+  message Seminar {
+    int64 seminar_id = 1;
+    repeated Viewer viewers = 2;
+  }
+
+  message Viewer {
+    int64 member_id = 1;
+    google.protobuf.Timestamp received_at = 2;
+  }
+
+  repeated Seminar seminars = 1;
+}

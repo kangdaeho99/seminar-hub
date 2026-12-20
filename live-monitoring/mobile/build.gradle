@@ -1,0 +1,32 @@
+plugins {
+    id 'java'
+    alias(libs.plugins.spring.boot)
+}
+
+dependencies {
+    implementation platform(libs.springBootBom)
+    implementation libs.bootStarterWebmvc
+    implementation project(':live-monitoring:protocol')
+    implementation libs.nettyTransport
+    implementation libs.nettyCodecBase
+    implementation libs.nettyCodecProtobuf
+    implementation libs.nettyHandler
+
+    testImplementation libs.bootStarterTest
+    testImplementation project(':live-monitoring:netty-server')
+    testRuntimeOnly libs.junitPlatformLauncher
+}
+
+test {
+    useJUnitPlatform()
+}
+
+jar {
+    enabled = false
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
