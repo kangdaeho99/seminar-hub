@@ -14,9 +14,9 @@ application {
 
 dependencies {
     implementation project(':live-monitoring:protocol')
-    implementation libs.nettyTransport
-    implementation libs.nettyCodecBase
     implementation libs.nettyCodecProtobuf
+    compileOnly libs.lombok
+    annotationProcessor libs.lombok
 
     testImplementation platform(libs.springBootBom)
     testImplementation libs.junitJupiter

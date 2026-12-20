@@ -15,18 +15,18 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 @RequestMapping("/api/seminars/{seminarId}")
 public class ViewerController {
 
-    private final ViewerFeed feed;
+    private final ViewerFeed viewerFeed;
 
-    public ViewerController(ViewerFeed feed) {
-        this.feed = feed;
+    public ViewerController(ViewerFeed viewerFeed) {
+        this.viewerFeed = viewerFeed;
     }
 
     @GetMapping(value = "/viewers", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ViewerStatus> viewers(@PathVariable("seminarId") long seminarId) {
         validate(seminarId);
-        ViewerStatus status = feed.current(seminarId);
-        return ResponseEntity.status(status.available() ? HttpStatus.OK : HttpStatus.SERVICE_UNAVAILABLE)
-            .cacheControl(CacheControl.noStore()).body(status);
+        ViewerStatus viewerStatus = viewerFeed.current(seminarId);
+        return ResponseEntity.status(viewerStatus.available() ? HttpStatus.OK : HttpStatus.SERVICE_UNAVAILABLE)
+            .cacheControl(CacheControl.noStore()).body(viewerStatus);
     }
 
     @GetMapping(value = "/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
@@ -34,7 +34,7 @@ public class ViewerController {
         validate(seminarId);
         return ResponseEntity.ok().contentType(MediaType.TEXT_EVENT_STREAM)
             .cacheControl(CacheControl.noCache()).header("X-Accel-Buffering", "no")
-            .body(feed.subscribe(seminarId));
+            .body(viewerFeed.subscribe(seminarId));
     }
 
     private static void validate(long seminarId) {

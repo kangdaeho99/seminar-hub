@@ -1,7 +1,7 @@
 package com.seminarhub.monitoring.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.seminarhub.monitoring.protocol.MonitoringMessage;
 import com.seminarhub.monitoring.protocol.ViewerSignal;
@@ -9,45 +9,59 @@ import java.io.DataInputStream;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
+import java.net.Socket;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
 class ViewerClientTest {
 
     @Test
-    @Timeout(10)
-    void sendsTwoFramedSignalsPerPersistentViewerConnection() throws Exception {
-        try (var listener = new ServerSocket(0, 4, InetAddress.getByName("127.0.0.1"))) {
-            listener.setSoTimeout(2000);
-            assertEquals(4, new ViewerClient(2, 500, 1, listener.getLocalPort()).run());
-            var memberIds = new HashSet<Long>();
-            for (int i = 0; i < 2; i++) {
-                try (var socket = listener.accept()) {
+    @Timeout(30)
+    void reusesEachViewerConnectionBeyondTenSignals() throws Exception {
+        try (ExecutorService executorService = Executors.newSingleThreadExecutor();
+             ServerSocket serverSocket = new ServerSocket(8080, 128, InetAddress.getByName("127.0.0.1"))) {
+            serverSocket.setSoTimeout(5000);
+            Future<Void> futureClient = executorService.submit(() -> {
+                ViewerClient.main(new String[0]);
+                return null;
+            });
+            List<Socket> listConnections = new ArrayList<>();
+            try {
+                for (int i = 0; i < 1000; i++) {
+                    listConnections.add(serverSocket.accept());
+                }
+                Set<Long> setMemberIds = new HashSet<>();
+                for (Socket socket : listConnections) {
                     socket.setSoTimeout(2000);
-                    var input = new DataInputStream(socket.getInputStream());
-                    var signal = readSignal(input);
-                    assertEquals(1, signal.getSeminarId());
-                    memberIds.add(signal.getMemberId());
-                    assertEquals(signal, readSignal(input));
-                    assertEquals(-1, input.read());
+                    DataInputStream dataInputStream = new DataInputStream(socket.getInputStream());
+                    ViewerSignal viewerSignal = readSignal(dataInputStream);
+                    assertEquals(1, viewerSignal.getSeminarId());
+                    setMemberIds.add(viewerSignal.getMemberId());
+                    for (int round = 1; round < 12; round++) {
+                        assertEquals(viewerSignal, readSignal(dataInputStream));
+                    }
+                }
+                for (long memberId = 1; memberId <= 1000; memberId++) {
+                    assertTrue(setMemberIds.contains(memberId));
+                }
+            } finally {
+                futureClient.cancel(true);
+                for (Socket socket : listConnections) {
+                    socket.close();
                 }
             }
-            assertEquals(Set.of(1L, 2L), memberIds);
         }
     }
 
-    private static ViewerSignal readSignal(DataInputStream input) throws IOException {
-        byte[] body = input.readNBytes(input.readInt());
-        return MonitoringMessage.parseFrom(body).getSignal();
-    }
-
-    @Test
-    void rejectsInvalidLoadBeforeConnecting() {
-        assertThrows(IllegalArgumentException.class, () -> new ViewerClient(0, 100, 1, 8080));
-        assertThrows(IllegalArgumentException.class, () -> new ViewerClient(1, 0, 1, 8080));
-        assertThrows(IllegalArgumentException.class, () -> new ViewerClient(1, 100, 0, 8080));
-        assertThrows(IllegalArgumentException.class, () -> new ViewerClient(1, 100, 1, 65536));
+    private static ViewerSignal readSignal(DataInputStream dataInputStream) throws IOException {
+        byte[] body = dataInputStream.readNBytes(dataInputStream.readInt());
+        return MonitoringMessage.parseFrom(body).getViewerSignal();
     }
 }

@@ -7,8 +7,6 @@ dependencies {
     implementation platform(libs.springBootBom)
     implementation libs.bootStarterWebmvc
     implementation project(':live-monitoring:protocol')
-    implementation libs.nettyTransport
-    implementation libs.nettyCodecBase
     implementation libs.nettyCodecProtobuf
     implementation libs.nettyHandler
 

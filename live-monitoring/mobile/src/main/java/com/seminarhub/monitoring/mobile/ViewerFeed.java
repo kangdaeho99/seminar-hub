@@ -1,6 +1,7 @@
 package com.seminarhub.monitoring.mobile;
 
-import com.seminarhub.monitoring.protocol.ViewerSnapshot;
+import com.seminarhub.monitoring.protocol.SeminarViewers;
+import com.seminarhub.monitoring.protocol.ViewerSignalList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -13,30 +14,30 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 @Service
 final class ViewerFeed {
 
-    private final Map<Long, Set<ViewerStream>> streams = new HashMap<>();
+    private final Map<Long, Set<ViewerStream>> mapStreamsBySeminar = new HashMap<>();
     private boolean accepting;
-    // A missing snapshot means the upstream is unavailable. An empty snapshot means zero viewers.
-    private Map<Long, Integer> counts;
+    // A missing list means the upstream is unavailable. An empty list means zero viewers.
+    private Map<Long, Integer> mapViewerCounts;
 
     synchronized void open() {
         accepting = true;
     }
 
     synchronized ViewerStatus current(long seminarId) {
-        return status(counts, seminarId);
+        return status(mapViewerCounts, seminarId);
     }
 
-    private static ViewerStatus status(Map<Long, Integer> source, long seminarId) {
-        return source == null ? new ViewerStatus(seminarId, false, null)
-            : new ViewerStatus(seminarId, true, source.getOrDefault(seminarId, 0));
+    private static ViewerStatus status(Map<Long, Integer> mapSource, long seminarId) {
+        return mapSource == null ? new ViewerStatus(seminarId, false, null)
+            : new ViewerStatus(seminarId, true, mapSource.getOrDefault(seminarId, 0));
     }
 
-    void receive(ViewerSnapshot snapshot) {
-        Map<Long, Integer> next = new HashMap<>();
-        for (var seminar : snapshot.getSeminarsList()) {
-            next.put(seminar.getSeminarId(), seminar.getViewersCount());
+    void receive(ViewerSignalList viewerSignalList) {
+        Map<Long, Integer> mapNextCounts = new HashMap<>();
+        for (SeminarViewers seminarViewers : viewerSignalList.getSeminarsList()) {
+            mapNextCounts.put(seminarViewers.getSeminarId(), seminarViewers.getMemberIdsCount());
         }
-        replace(next);
+        replace(mapNextCounts);
     }
 
     void disconnected() {
@@ -44,37 +45,36 @@ final class ViewerFeed {
     }
 
     // Registration, initial delivery and later updates are ordered. Only writers perform HTTP I/O.
-    private synchronized void replace(Map<Long, Integer> next) {
-        var previous = counts;
-        counts = next;
-        streams.forEach((id, subscribers) -> {
-            ViewerStatus latest = current(id);
-            if (!latest.equals(status(previous, id))) {
-                subscribers.forEach(stream -> stream.enqueue(latest));
+    private synchronized void replace(Map<Long, Integer> mapNextCounts) {
+        mapStreamsBySeminar.forEach((id, setSubscribers) -> {
+            ViewerStatus viewerStatusLatest = status(mapNextCounts, id);
+            if (!viewerStatusLatest.equals(current(id))) {
+                setSubscribers.forEach(viewerStream -> viewerStream.enqueue(viewerStatusLatest));
             }
         });
+        mapViewerCounts = mapNextCounts;
     }
 
     synchronized SseEmitter subscribe(long seminarId) {
         if (!accepting) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
         }
-        var stream = new ViewerStream(closed -> remove(seminarId, closed));
-        streams.computeIfAbsent(seminarId, ignored -> new HashSet<>()).add(stream);
-        return stream.start(current(seminarId));
+        ViewerStream viewerStream = new ViewerStream(viewerStreamClosed -> remove(seminarId, viewerStreamClosed));
+        mapStreamsBySeminar.computeIfAbsent(seminarId, ignored -> new HashSet<>()).add(viewerStream);
+        return viewerStream.start(current(seminarId));
     }
 
-    private synchronized void remove(long seminarId, ViewerStream stream) {
-        streams.computeIfPresent(seminarId, (id, subscriptions) -> {
-            subscriptions.remove(stream);
-            return subscriptions.isEmpty() ? null : subscriptions;
+    private synchronized void remove(long seminarId, ViewerStream viewerStream) {
+        mapStreamsBySeminar.computeIfPresent(seminarId, (id, setSubscriptions) -> {
+            setSubscriptions.remove(viewerStream);
+            return setSubscriptions.isEmpty() ? null : setSubscriptions;
         });
     }
 
     synchronized void close() {
         accepting = false;
-        counts = null;
-        streams.values().forEach(subscribers -> subscribers.forEach(ViewerStream::close));
-        streams.clear();
+        mapViewerCounts = null;
+        mapStreamsBySeminar.values().forEach(setSubscribers -> setSubscribers.forEach(ViewerStream::close));
+        mapStreamsBySeminar.clear();
     }
 }

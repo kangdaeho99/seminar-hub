@@ -10,12 +10,14 @@ import static org.junit.jupiter.api.Assertions.fail;
 import com.seminarhub.monitoring.MonitoringApplication;
 import com.seminarhub.monitoring.protocol.MonitoringMessage;
 import com.seminarhub.monitoring.protocol.ViewerSignal;
+import io.netty.channel.Channel;
 import java.io.DataOutputStream;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Iterator;
 import java.util.stream.Stream;
@@ -36,111 +38,110 @@ import tools.jackson.databind.json.JsonMapper;
 @Timeout(25)
 class MobileApplicationTest {
 
-    private static final JsonMapper JSON = JsonMapper.builder().build();
-    private static MonitoringApplication netty;
+    private static final JsonMapper JSON_MAPPER = JsonMapper.builder().build();
+    private static final MonitoringApplication MONITORING_APPLICATION = new MonitoringApplication();
+    private static int tcpServerPort;
 
     @LocalServerPort
     private int port;
-    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
+    private final HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
 
     @DynamicPropertySource
-    static void tcpPort(DynamicPropertyRegistry properties) throws InterruptedException {
-        netty = MonitoringApplication.start(0);
-        properties.add("monitoring.tcp.port", netty::port);
+    static void tcpPort(DynamicPropertyRegistry dynamicPropertyRegistry) throws InterruptedException {
+        Channel channelServer = MONITORING_APPLICATION.bind(0);
+        tcpServerPort = ((InetSocketAddress) channelServer.localAddress()).getPort();
+        dynamicPropertyRegistry.add("monitoring.tcp.port", () -> tcpServerPort);
     }
 
     @AfterAll
     static void stopServer() {
-        if (netty != null) {
-            netty.close();
-        }
+        MONITORING_APPLICATION.close();
     }
 
     @AfterEach
     void stopClient() {
-        http.shutdownNow();
+        httpClient.shutdownNow();
     }
 
     @Test
-    void sharesOneSubscriptionAcrossSeminarsAndDistinguishesEmptyFromDisconnected() throws Exception {
-        try (var first = events(7); var second = events(8)) {
-            var seven = first.iterator();
-            var eight = second.iterator();
-            awaitViewers(seven, 7, 0);
-            awaitViewers(eight, 8, 0);
+    void streamsCountsBySeminarAndDistinguishesEmptyFromDisconnected() throws Exception {
+        try (Stream<String> streamFirst = events(7); Stream<String> streamSecond = events(8)) {
+            Iterator<String> iteratorSeminar7 = streamFirst.iterator();
+            Iterator<String> iteratorSeminar8 = streamSecond.iterator();
+            awaitViewers(iteratorSeminar7, 7, 0);
+            awaitViewers(iteratorSeminar8, 8, 0);
             assertViewers(7, 0);
-            assertEquals(1, netty.counts().connections());
-            assertEquals(1, netty.counts().frames());
 
-            try (var publisher = new Socket()) {
-                publisher.connect(new InetSocketAddress("127.0.0.1", netty.port()), 2_000);
-                var out = new DataOutputStream(publisher.getOutputStream());
-                report(out, 7, 42);
-                report(out, 8, 42);
-                report(out, 8, 43);
-                awaitViewers(seven, 7, 1);
-                awaitViewers(eight, 8, 2);
+            try (Socket socketPublisher = new Socket()) {
+                socketPublisher.connect(new InetSocketAddress("127.0.0.1", tcpServerPort), 2_000);
+                DataOutputStream dataOutputStream = new DataOutputStream(socketPublisher.getOutputStream());
+                report(dataOutputStream, 7, 42);
+                report(dataOutputStream, 8, 42);
+                report(dataOutputStream, 8, 43);
+                awaitViewers(iteratorSeminar7, 7, 1);
+                awaitViewers(iteratorSeminar8, 8, 2);
                 assertViewers(7, 1);
                 assertViewers(8, 2);
                 assertViewers(9, 0);
-                try (var additional = events(7)) {
-                    var sameSeminar = additional.iterator();
-                    awaitViewers(sameSeminar, 7, 1);
-                    report(out, 7, 42);
-                    report(out, 7, 43);
-                    awaitViewers(seven, 7, 2);
-                    awaitViewers(sameSeminar, 7, 2);
+                try (Stream<String> streamAdditional = events(7)) {
+                    Iterator<String> iteratorSameSeminar = streamAdditional.iterator();
+                    awaitViewers(iteratorSameSeminar, 7, 1);
+                    report(dataOutputStream, 7, 42);
+                    report(dataOutputStream, 7, 43);
+                    awaitViewers(iteratorSeminar7, 7, 2);
+                    awaitViewers(iteratorSameSeminar, 7, 2);
                     assertViewers(7, 2);
-                }
-                assertEquals(6, netty.counts().frames()); // One subscription and five signals.
-            }
 
-            netty.close();
-            awaitViewers(seven, 7, null);
-            assertViewers(7, null);
+                    MONITORING_APPLICATION.close();
+                    awaitViewers(iteratorSeminar7, 7, null);
+                    awaitViewers(iteratorSameSeminar, 7, null);
+                    awaitViewers(iteratorSeminar8, 8, null);
+                    assertViewers(7, null);
+                }
+            }
         }
     }
 
     @Test
     void rejectsNonPositiveSeminarIds() throws Exception {
-        assertEquals(400, http.send(request(0, "viewers"), ofString()).statusCode());
-        assertEquals(400, http.send(request(-1, "events"), ofString()).statusCode());
+        assertEquals(400, httpClient.send(request(0, "viewers"), ofString()).statusCode());
+        assertEquals(400, httpClient.send(request(-1, "events"), ofString()).statusCode());
     }
 
     private HttpRequest request(long seminarId, String resource) {
-        var uri = URI.create("http://127.0.0.1:" + port + "/api/seminars/" + seminarId + "/" + resource);
+        URI uri = URI.create("http://127.0.0.1:" + port + "/api/seminars/" + seminarId + "/" + resource);
         return HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(5)).build();
     }
 
     private Stream<String> events(long seminarId) throws Exception {
-        var response = http.send(request(seminarId, "events"), ofLines());
-        assertEquals(200, response.statusCode());
-        assertTrue(response.headers().firstValue("Content-Type").orElse("").startsWith("text/event-stream"));
-        return response.body();
+        HttpResponse<Stream<String>> httpResponse = httpClient.send(request(seminarId, "events"), ofLines());
+        assertEquals(200, httpResponse.statusCode());
+        assertTrue(httpResponse.headers().firstValue("Content-Type").orElse("").startsWith("text/event-stream"));
+        return httpResponse.body();
     }
 
     private void assertViewers(long seminarId, Integer count) throws Exception {
-        var response = http.send(request(seminarId, "viewers"), ofString());
-        assertEquals(count == null ? 503 : 200, response.statusCode());
-        assertEquals(expected(seminarId, count), JSON.readTree(response.body()));
+        HttpResponse<String> httpResponse = httpClient.send(request(seminarId, "viewers"), ofString());
+        assertEquals(count == null ? 503 : 200, httpResponse.statusCode());
+        assertEquals(expected(seminarId, count), JSON_MAPPER.readTree(httpResponse.body()));
     }
 
-    private static void awaitViewers(Iterator<String> lines, long seminarId, Integer count) {
-        var expected = expected(seminarId, count);
+    private static void awaitViewers(Iterator<String> iteratorLines, long seminarId, Integer count) {
+        JsonNode jsonNodeExpected = expected(seminarId, count);
         assertTimeoutPreemptively(Duration.ofSeconds(5), () -> {
             String event = "";
             String data = "";
-            while (lines.hasNext()) {
-                String line = lines.next();
+            while (iteratorLines.hasNext()) {
+                String line = iteratorLines.next();
                 if (line.startsWith("event:")) {
                     event = line.substring(6).strip();
                 } else if (line.startsWith("data:")) {
                     data = line.substring(5).strip();
                 } else if (line.isEmpty()) {
                     if ("viewers".equals(event)) {
-                        var actual = JSON.readTree(data);
-                        assertEquals(seminarId, actual.path("seminarId").asLong());
-                        if (expected.equals(actual)) {
+                        JsonNode jsonNodeActual = JSON_MAPPER.readTree(data);
+                        assertEquals(seminarId, jsonNodeActual.path("seminarId").asLong());
+                        if (jsonNodeExpected.equals(jsonNodeActual)) {
                             return;
                         }
                     }
@@ -148,20 +149,20 @@ class MobileApplicationTest {
                     data = "";
                 }
             }
-            fail("SSE closed before " + expected);
-        }, () -> "Waiting for viewers event " + expected);
+            fail("SSE closed before " + jsonNodeExpected);
+        }, () -> "Waiting for viewers event " + jsonNodeExpected);
     }
 
     private static JsonNode expected(long seminarId, Integer count) {
-        return JSON.readTree("""
+        return JSON_MAPPER.readTree("""
             {"seminarId":%d,"available":%s,"viewerCount":%s}
             """.formatted(seminarId, count != null, count));
     }
 
-    private static void report(DataOutputStream out, long seminarId, long memberId) throws Exception {
-        var message = MonitoringMessage.newBuilder()
-            .setSignal(ViewerSignal.newBuilder().setSeminarId(seminarId).setMemberId(memberId)).build();
-        out.writeInt(message.getSerializedSize());
-        message.writeTo(out);
+    private static void report(DataOutputStream dataOutputStream, long seminarId, long memberId) throws Exception {
+        MonitoringMessage monitoringMessage = MonitoringMessage.newBuilder()
+            .setViewerSignal(ViewerSignal.newBuilder().setSeminarId(seminarId).setMemberId(memberId)).build();
+        dataOutputStream.writeInt(monitoringMessage.getSerializedSize());
+        monitoringMessage.writeTo(dataOutputStream);
     }
 }

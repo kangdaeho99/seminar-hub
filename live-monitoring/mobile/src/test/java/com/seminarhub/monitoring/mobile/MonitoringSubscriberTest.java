@@ -6,8 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.seminarhub.monitoring.protocol.MonitoringMessage;
+import com.seminarhub.monitoring.protocol.SeminarViewers;
 import com.seminarhub.monitoring.protocol.ViewerSignal;
-import com.seminarhub.monitoring.protocol.ViewerSnapshot;
+import com.seminarhub.monitoring.protocol.ViewerSignalList;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
@@ -23,68 +24,78 @@ import org.springframework.web.server.ResponseStatusException;
 @Timeout(15)
 class MonitoringSubscriberTest {
 
-    private final ViewerFeed feed = new ViewerFeed();
+    private final ViewerFeed viewerFeed = new ViewerFeed();
 
     @Test
-    void resubscribesAfterInvalidInputAndReplacesLargeSnapshotsWithEmptyOnes() throws Exception {
-        try (var server = new ServerSocket(0, 2, InetAddress.getByName("127.0.0.1"))) {
-            server.setSoTimeout(5_000);
-            var subscriber = new MonitoringSubscriber("127.0.0.1", server.getLocalPort(), feed);
+    void resubscribesAfterInvalidInputAndReplacesLargeSignalListsWithEmptyOnes() throws Exception {
+        try (ServerSocket serverSocket = new ServerSocket(0, 2, InetAddress.getByName("127.0.0.1"))) {
+            serverSocket.setSoTimeout(5_000);
+            MonitoringSubscriber monitoringSubscriber = new MonitoringSubscriber(serverSocket.getLocalPort(), viewerFeed);
+            MonitoringMessage monitoringMessageEmptyList = MonitoringMessage.newBuilder()
+                .setViewerSignalList(ViewerSignalList.getDefaultInstance()).build();
             try {
-                subscriber.start();
-                subscriber.start();
-                try (var first = server.accept()) {
-                    expectSubscription(first);
-                    assertEquals(new ViewerStatus(7, false, null), feed.current(7));
-                    var snapshot = ViewerSnapshot.newBuilder();
-                    var seminar = snapshot.addSeminarsBuilder().setSeminarId(7);
-                    for (int memberId = 1; memberId <= 5_000; memberId++) {
-                        seminar.addViewersBuilder().setMemberId(memberId);
+                monitoringSubscriber.start();
+                monitoringSubscriber.start();
+                try (Socket socketFirst = serverSocket.accept()) {
+                    expectSubscription(socketFirst);
+                    assertEquals(new ViewerStatus(7, false, null), viewerFeed.current(7));
+                    ViewerSignalList.Builder viewerSignalListBuilder = ViewerSignalList.newBuilder();
+                    SeminarViewers.Builder seminarViewersBuilder = viewerSignalListBuilder.addSeminarsBuilder()
+                        .setSeminarId(7);
+                    for (int memberId = 1; memberId <= 10_000; memberId++) {
+                        seminarViewersBuilder.addMemberIds(memberId);
                     }
-                    assertTrue(snapshot.build().getSerializedSize() > 16_384);
-                    send(first, MonitoringMessage.newBuilder().setSnapshot(snapshot).build());
-                    awaitCount(5_000);
-                    send(first, MonitoringMessage.newBuilder().setSnapshot(ViewerSnapshot.getDefaultInstance()).build());
+                    viewerSignalListBuilder.addSeminarsBuilder().setSeminarId(8).addMemberIds(1);
+                    MonitoringMessage monitoringMessageLargeList = MonitoringMessage.newBuilder()
+                        .setViewerSignalList(viewerSignalListBuilder).build();
+                    assertTrue(monitoringMessageLargeList.getSerializedSize() > 16_384);
+                    send(socketFirst, monitoringMessageLargeList);
+                    awaitCount(10_000);
+                    assertEquals(new ViewerStatus(8, true, 1), viewerFeed.current(8));
+                    send(socketFirst, monitoringMessageEmptyList);
                     awaitCount(0);
-                    send(first, MonitoringMessage.newBuilder().setSignal(ViewerSignal.getDefaultInstance()).build());
-                    assertEquals(-1, first.getInputStream().read());
+                    assertEquals(new ViewerStatus(8, true, 0), viewerFeed.current(8));
+                    send(socketFirst, MonitoringMessage.newBuilder()
+                        .setViewerSignal(ViewerSignal.getDefaultInstance()).build());
+                    assertEquals(-1, socketFirst.getInputStream().read());
                     awaitCount(null);
                 }
-                try (var second = server.accept()) {
-                    expectSubscription(second);
-                    send(second, MonitoringMessage.newBuilder().setSnapshot(ViewerSnapshot.getDefaultInstance()).build());
+                try (Socket socketSecond = serverSocket.accept()) {
+                    expectSubscription(socketSecond);
+                    send(socketSecond, monitoringMessageEmptyList);
                     awaitCount(0);
-                    subscriber.stop();
-                    assertFalse(subscriber.isRunning());
-                    assertEquals(-1, second.getInputStream().read());
-                    var error = assertThrows(ResponseStatusException.class, () -> feed.subscribe(7));
-                    assertEquals(HttpStatus.SERVICE_UNAVAILABLE, error.getStatusCode());
+                    monitoringSubscriber.stop();
+                    assertFalse(monitoringSubscriber.isRunning());
+                    assertEquals(-1, socketSecond.getInputStream().read());
+                    ResponseStatusException responseStatusException = assertThrows(
+                        ResponseStatusException.class, () -> viewerFeed.subscribe(7));
+                    assertEquals(HttpStatus.SERVICE_UNAVAILABLE, responseStatusException.getStatusCode());
                 }
             } finally {
-                subscriber.destroy();
+                monitoringSubscriber.destroy();
             }
         }
     }
 
     private static void expectSubscription(Socket socket) throws IOException {
         socket.setSoTimeout(3_000);
-        var input = new DataInputStream(socket.getInputStream());
-        assertEquals(2, input.readInt());
-        assertTrue(MonitoringMessage.parseFrom(input.readNBytes(2)).hasSubscribe());
+        DataInputStream dataInputStream = new DataInputStream(socket.getInputStream());
+        assertEquals(2, dataInputStream.readInt());
+        assertTrue(MonitoringMessage.parseFrom(dataInputStream.readNBytes(2)).hasSubscribe());
     }
 
-    private static void send(Socket socket, MonitoringMessage message) throws IOException {
-        var output = new DataOutputStream(socket.getOutputStream());
-        output.writeInt(message.getSerializedSize());
-        message.writeTo(output);
+    private static void send(Socket socket, MonitoringMessage monitoringMessage) throws IOException {
+        DataOutputStream dataOutputStream = new DataOutputStream(socket.getOutputStream());
+        dataOutputStream.writeInt(monitoringMessage.getSerializedSize());
+        monitoringMessage.writeTo(dataOutputStream);
     }
 
     private void awaitCount(Integer count) throws InterruptedException {
-        var expected = new ViewerStatus(7, count != null, count);
+        ViewerStatus viewerStatusExpected = new ViewerStatus(7, count != null, count);
         long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
-        while (!expected.equals(feed.current(7)) && System.nanoTime() < until) {
+        while (!viewerStatusExpected.equals(viewerFeed.current(7)) && System.nanoTime() < until) {
             Thread.sleep(10);
         }
-        assertEquals(expected, feed.current(7));
+        assertEquals(viewerStatusExpected, viewerFeed.current(7));
     }
 }

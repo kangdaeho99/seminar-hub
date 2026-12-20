@@ -13,65 +13,65 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 /** Each SSE connection has one ordered writer and a bounded backlog. */
 final class ViewerStream {
 
-    private static final Logger log = LoggerFactory.getLogger(ViewerStream.class);
-    private final SseEmitter emitter = new SseEmitter(Duration.ofMinutes(30).toMillis());
-    private final ArrayBlockingQueue<ViewerStatus> pending = new ArrayBlockingQueue<>(32);
-    private final Consumer<ViewerStream> onClose;
-    private final Thread writer = Thread.ofVirtual().name("viewer-sse").unstarted(this::write);
+    private static final Logger logger = LoggerFactory.getLogger(ViewerStream.class);
+    private final SseEmitter sseEmitter = new SseEmitter(Duration.ofMinutes(30).toMillis());
+    private final ArrayBlockingQueue<ViewerStatus> arrayBlockingQueuePending = new ArrayBlockingQueue<>(32);
+    private final Consumer<ViewerStream> consumerOnClose;
+    private final Thread threadWriter = Thread.ofVirtual().name("viewer-sse").unstarted(this::write);
 
-    ViewerStream(Consumer<ViewerStream> onClose) {
-        this.onClose = onClose;
-        emitter.onCompletion(this::close);
-        emitter.onTimeout(this::close);
-        emitter.onError(error -> close());
+    ViewerStream(Consumer<ViewerStream> consumerOnClose) {
+        this.consumerOnClose = consumerOnClose;
+        sseEmitter.onCompletion(this::close);
+        sseEmitter.onTimeout(this::close);
+        sseEmitter.onError(error -> close());
     }
 
-    SseEmitter start(ViewerStatus initial) {
-        pending.add(initial);
-        writer.start();
-        return emitter;
+    SseEmitter start(ViewerStatus viewerStatusInitial) {
+        arrayBlockingQueuePending.add(viewerStatusInitial);
+        threadWriter.start();
+        return sseEmitter;
     }
 
-    void enqueue(ViewerStatus status) {
-        if (!pending.offer(status)) {
+    void enqueue(ViewerStatus viewerStatus) {
+        if (!arrayBlockingQueuePending.offer(viewerStatus)) {
             close();
         }
     }
 
     void close() {
-        writer.interrupt();
+        threadWriter.interrupt();
     }
 
     private void write() {
         try {
             boolean first = true;
-            while (!writer.isInterrupted()) {
-                ViewerStatus status = pending.poll(15, TimeUnit.SECONDS);
-                if (status == null) {
-                    emitter.send(SseEmitter.event().comment("heartbeat"));
+            while (!threadWriter.isInterrupted()) {
+                ViewerStatus viewerStatus = arrayBlockingQueuePending.poll(15, TimeUnit.SECONDS);
+                if (viewerStatus == null) {
+                    sseEmitter.send(SseEmitter.event().comment("heartbeat"));
                     continue;
                 }
-                var event = SseEmitter.event().name("viewers");
+                SseEmitter.SseEventBuilder sseEventBuilder = SseEmitter.event().name("viewers");
                 if (first) {
-                    event.reconnectTime(3_000);
+                    sseEventBuilder.reconnectTime(3_000);
                     first = false;
                 }
-                emitter.send(event.data(status, MediaType.APPLICATION_JSON));
+                sseEmitter.send(sseEventBuilder.data(viewerStatus, MediaType.APPLICATION_JSON));
             }
-        } catch (InterruptedException closed) {
+        } catch (InterruptedException interruptedException) {
             Thread.currentThread().interrupt();
-        } catch (IOException disconnected) {
+        } catch (IOException ioException) {
             // The servlet container completes failed writes.
             return;
-        } catch (IllegalStateException failure) {
-            if (failure.getCause() != null) {
-                log.warn("Could not encode the viewer event", failure);
-                emitter.completeWithError(failure);
+        } catch (IllegalStateException illegalStateException) {
+            if (illegalStateException.getCause() != null) {
+                logger.warn("Could not encode the viewer event", illegalStateException);
+                sseEmitter.completeWithError(illegalStateException);
             }
             return;
         } finally {
-            onClose.accept(this);
+            consumerOnClose.accept(this);
         }
-        emitter.complete();
+        sseEmitter.complete();
     }
 }
