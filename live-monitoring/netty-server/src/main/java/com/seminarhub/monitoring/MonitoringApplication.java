@@ -2,6 +2,7 @@ package com.seminarhub.monitoring;
 
 import com.seminarhub.monitoring.model.ViewerSignalStore;
 import com.seminarhub.monitoring.protocol.MonitoringMessage;
+import com.seminarhub.monitoring.protocol.ViewerSignalList;
 import com.seminarhub.monitoring.tcp.ViewerSignalHandler;
 import io.netty.bootstrap.ServerBootstrap;
 import io.netty.channel.Channel;
@@ -37,7 +38,8 @@ public final class MonitoringApplication {
                     @Override
                     protected void initChannel(Channel client) {
                         client.pipeline().addLast(
-                            new LengthFieldBasedFrameDecoder(4096 + Integer.BYTES, 0, Integer.BYTES, 0, Integer.BYTES),
+                            new LengthFieldBasedFrameDecoder(
+                                64 * 1024 + Integer.BYTES, 0, Integer.BYTES, 0, Integer.BYTES),
                             new ProtobufDecoder(MonitoringMessage.getDefaultInstance()),
                             new LengthFieldPrepender(Integer.BYTES),
                             new ProtobufEncoder(),
@@ -47,11 +49,17 @@ public final class MonitoringApplication {
                 .childOption(ChannelOption.AUTO_READ, false)
                 .bind("127.0.0.1", 8080).sync().channel();
 
-            processing.scheduleAtFixedRate(() -> {
-                MonitoringMessage snapshot = MonitoringMessage.newBuilder()
-                    .setViewerSignalList(store.snapshotViewerSignals(Instant.now())).build();
-                subscribers.writeAndFlush(snapshot);
-            }, 1, 1, TimeUnit.SECONDS);
+            Runnable broadcastSnapshot = new Runnable() {
+                @Override
+                public void run() {
+                    ViewerSignalList signals = store.snapshotViewerSignals(Instant.now());
+                    MonitoringMessage snapshot = MonitoringMessage.newBuilder()
+                        .setViewerSignalList(signals)
+                        .build();
+                    subscribers.writeAndFlush(snapshot);
+                }
+            };
+            processing.scheduleAtFixedRate(broadcastSnapshot, 1, 1, TimeUnit.SECONDS);
 
             System.out.println("Netty TCP server listening on " + server.localAddress());
             server.closeFuture().sync();

@@ -3,6 +3,7 @@ package com.seminarhub.monitoring.model;
 import com.seminarhub.monitoring.protocol.ViewerSignal;
 import com.seminarhub.monitoring.protocol.ViewerSignalList;
 import java.time.Instant;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -11,20 +12,36 @@ public final class ViewerSignalStore {
     private final Map<Long, Map<Long, Instant>> mapViewersBySeminar = new LinkedHashMap<>();
 
     public void recordViewerSignal(ViewerSignal viewerSignal, Instant instantReceivedAt) {
-        mapViewersBySeminar.computeIfAbsent(viewerSignal.getSeminarId(), ignored -> new LinkedHashMap<>())
-            .put(viewerSignal.getMemberId(), instantReceivedAt);
+        long seminarId = viewerSignal.getSeminarId();
+        Map<Long, Instant> viewers = mapViewersBySeminar.computeIfAbsent(seminarId, ignored -> new LinkedHashMap<>());
+        viewers.put(viewerSignal.getMemberId(), instantReceivedAt);
     }
 
     public ViewerSignalList snapshotViewerSignals(Instant instantNow) {
         Instant instantCutoff = instantNow.minusSeconds(10);
-        mapViewersBySeminar.values().removeIf(mapViewers -> {
-            mapViewers.values().removeIf(instantReceivedAt -> !instantReceivedAt.isAfter(instantCutoff));
-            return mapViewers.isEmpty();
-        });
-
         ViewerSignalList.Builder viewerSignalListBuilder = ViewerSignalList.newBuilder();
-        mapViewersBySeminar.forEach((seminarId, mapViewers) -> viewerSignalListBuilder.addSeminarsBuilder()
-            .setSeminarId(seminarId).addAllMemberIds(mapViewers.keySet()));
+        Iterator<Map.Entry<Long, Map<Long, Instant>>> seminars = mapViewersBySeminar.entrySet().iterator();
+        while (seminars.hasNext()) {
+            Map.Entry<Long, Map<Long, Instant>> seminar = seminars.next();
+            Map<Long, Instant> viewers = seminar.getValue();
+
+            Iterator<Instant> timestamps = viewers.values().iterator();
+            while (timestamps.hasNext()) {
+                Instant lastSignal = timestamps.next();
+                if (!lastSignal.isAfter(instantCutoff)) {
+                    timestamps.remove();
+                }
+            }
+
+            if (viewers.isEmpty()) {
+                seminars.remove();
+                continue;
+            }
+
+            viewerSignalListBuilder.addSeminarsBuilder()
+                .setSeminarId(seminar.getKey())
+                .addAllMemberIds(viewers.keySet());
+        }
         return viewerSignalListBuilder.build();
     }
 }

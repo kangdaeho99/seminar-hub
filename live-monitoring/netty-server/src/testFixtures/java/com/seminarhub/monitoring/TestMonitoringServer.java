@@ -5,6 +5,7 @@ import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -20,10 +21,14 @@ public final class TestMonitoringServer implements AutoCloseable {
         try (ServerSocket socket = new ServerSocket()) {
             socket.bind(address);
         }
-        Future<Void> server = executor.submit(() -> {
-            MonitoringApplication.main(new String[0]);
-            return null;
-        });
+        Callable<Void> startServer = new Callable<>() {
+            @Override
+            public Void call() throws InterruptedException {
+                MonitoringApplication.main(new String[0]);
+                return null;
+            }
+        };
+        Future<Void> server = executor.submit(startServer);
         try {
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
             while (!server.isDone() && System.nanoTime() < deadline) {

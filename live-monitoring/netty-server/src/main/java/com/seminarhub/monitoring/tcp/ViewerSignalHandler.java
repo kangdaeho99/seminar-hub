@@ -2,6 +2,7 @@ package com.seminarhub.monitoring.tcp;
 
 import com.seminarhub.monitoring.model.ViewerSignalStore;
 import com.seminarhub.monitoring.protocol.MonitoringMessage;
+import com.seminarhub.monitoring.protocol.ViewerSignal;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.EventLoop;
 import io.netty.channel.SimpleChannelInboundHandler;
@@ -26,13 +27,26 @@ public final class ViewerSignalHandler extends SimpleChannelInboundHandler<Monit
         if (message.hasSubscribe()) {
             subscribers.add(context.channel());
         } else if (message.hasViewerSignal()) {
-            processing.execute(() -> store.recordViewerSignal(message.getViewerSignal(), Instant.now()));
+            Runnable recordSignal = new Runnable() {
+                @Override
+                public void run() {
+                    ViewerSignal signal = message.getViewerSignal();
+                    Instant now = Instant.now();
+                    store.recordViewerSignal(signal, now);
+                }
+            };
+            processing.execute(recordSignal);
         }
     }
 
     @Override
     public void channelReadComplete(ChannelHandlerContext context) {
-        // 이번에 읽은 신호를 모두 기록한 뒤 다음 데이터를 읽는다.
-        processing.execute(context::read);
+        Runnable requestNextRead = new Runnable() {
+            @Override
+            public void run() {
+                context.read();
+            }
+        };
+        processing.execute(requestNextRead);
     }
 }
