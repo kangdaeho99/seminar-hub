@@ -5,7 +5,7 @@ Netty 클라이언트가 시청자마다 TCP 연결 하나를 유지하며 모�
 ## Netty 서버의 처리 흐름
 
 ```text
-MonitoringApplication.main()           127.0.0.1:8080에서 TCP 연결 수락
+NettyServerApplication.main()          127.0.0.1:8080에서 TCP 연결 수락
     ↓
 ChannelInitializer.initChannel()       길이 헤더와 Protobuf 코덱, 수신 핸들러 등록
     ↓
@@ -14,7 +14,7 @@ tcp/ViewerSignalHandler                시청 신호 기록 또는 구독 채널
 model/ViewerSignalStore                세미나와 회원별 마지막 수신 시각 보관
 ```
 
-[Netty 서버](netty-server/src/main/java/com/seminarhub/monitoring/MonitoringApplication.java)와 [모바일 서버](mobile/src/main/java/com/seminarhub/monitoring/mobile/MonitoringSubscriber.java)는 각각 파이프라인을 구성합니다. 두 서버 모두 4바이트 빅엔디언 헤더에 [Protobuf 본문](protocol/src/main/proto/monitoring.proto)의 길이를 기록합니다. Netty 서버는 요청 본문을 최대 64 KiB까지 받습니다. 헤더를 포함한 최대 프레임 크기는 65,540바이트입니다. 모바일 서버는 최대 16 MiB의 목록을 받습니다.
+[Netty 서버](netty-server/src/main/java/com/seminarhub/monitoring/NettyServerApplication.java)와 [모바일 서버](mobile/src/main/java/com/seminarhub/monitoring/mobile/MonitoringSubscriber.java)는 각각 파이프라인을 구성합니다. 두 서버 모두 4바이트 빅엔디언 헤더에 [Protobuf 본문](protocol/src/main/proto/monitoring.proto)의 길이를 기록합니다. Netty 서버는 요청 본문을 최대 64 KiB까지 받습니다. 헤더를 포함한 최대 프레임 크기는 65,540바이트입니다. 모바일 서버는 최대 16 MiB의 목록을 받습니다.
 
 두 서버의 Netty I/O 그룹 크기는 각각 6입니다. Netty 서버는 이 중 한 이벤트 루프에서 시청 신호 기록과 스냅샷 생성을 순서대로 처리합니다. 모바일 서버도 구독 연결 하나를 한 이벤트 루프에서 처리합니다.
 

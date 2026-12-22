@@ -10,7 +10,7 @@ java {
 }
 
 application {
-    mainClass = 'com.seminarhub.monitoring.MonitoringApplication'
+    mainClass = 'com.seminarhub.monitoring.NettyServerApplication'
 }
 
 dependencies {

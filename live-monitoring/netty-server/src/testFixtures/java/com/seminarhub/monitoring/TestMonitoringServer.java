@@ -24,7 +24,7 @@ public final class TestMonitoringServer implements AutoCloseable {
         Callable<Void> startServer = new Callable<>() {
             @Override
             public Void call() throws InterruptedException {
-                MonitoringApplication.main(new String[0]);
+                NettyServerApplication.main(new String[0]);
                 return null;
             }
         };

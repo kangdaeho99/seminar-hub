@@ -22,7 +22,7 @@ import io.netty.handler.codec.protobuf.ProtobufEncoder;
 import java.time.Instant;
 import java.util.concurrent.TimeUnit;
 
-public final class MonitoringApplication {
+public final class NettyServerApplication {
 
     public static void main(String[] args) throws InterruptedException {
         EventLoopGroup eventLoops = new MultiThreadIoEventLoopGroup(6, NioIoHandler.newFactory());
