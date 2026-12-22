@@ -49,7 +49,7 @@ public final class MonitoringApplication {
                 .childOption(ChannelOption.AUTO_READ, true)
                 .bind("127.0.0.1", 8080).sync().channel();
 
-            Runnable broadcastSnapshot = new Runnable() {
+            processing.scheduleAtFixedRate(new Runnable() {
                 @Override
                 public void run() {
                     ViewerSignalList signals = store.snapshotViewerSignals(Instant.now());
@@ -58,8 +58,7 @@ public final class MonitoringApplication {
                         .build();
                     subscribers.writeAndFlush(snapshot);
                 }
-            };
-            processing.scheduleAtFixedRate(broadcastSnapshot, 1, 1, TimeUnit.SECONDS);
+            }, 1, 1, TimeUnit.SECONDS);
 
             System.out.println("Netty TCP server listening on " + server.localAddress());
             server.closeFuture().sync();
