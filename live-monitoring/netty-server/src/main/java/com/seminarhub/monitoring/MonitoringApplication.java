@@ -46,7 +46,7 @@ public final class MonitoringApplication {
                             new ViewerSignalHandler(store, subscribers, processing));
                     }
                 })
-                .childOption(ChannelOption.AUTO_READ, false)
+                .childOption(ChannelOption.AUTO_READ, true)
                 .bind("127.0.0.1", 8080).sync().channel();
 
             Runnable broadcastSnapshot = new Runnable() {

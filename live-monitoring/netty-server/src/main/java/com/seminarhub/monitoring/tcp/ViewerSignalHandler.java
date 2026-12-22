@@ -18,11 +18,6 @@ public final class ViewerSignalHandler extends SimpleChannelInboundHandler<Monit
     private final EventLoop processing;
 
     @Override
-    public void channelActive(ChannelHandlerContext context) {
-        context.read();
-    }
-
-    @Override
     protected void channelRead0(ChannelHandlerContext context, MonitoringMessage message) {
         if (message.hasSubscribe()) {
             subscribers.add(context.channel());
@@ -37,16 +32,5 @@ public final class ViewerSignalHandler extends SimpleChannelInboundHandler<Monit
             };
             processing.execute(recordSignal);
         }
-    }
-
-    @Override
-    public void channelReadComplete(ChannelHandlerContext context) {
-        Runnable requestNextRead = new Runnable() {
-            @Override
-            public void run() {
-                context.read();
-            }
-        };
-        processing.execute(requestNextRead);
     }
 }
