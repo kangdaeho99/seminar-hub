@@ -25,6 +25,7 @@ class ViewerClientTest {
     @Test
     @Timeout(30)
     void reusesEachViewerConnectionBeyondTenSignals() throws Exception {
+        int viewers = 10_000;
         try (ExecutorService executorService = Executors.newSingleThreadExecutor();
              ServerSocket serverSocket = new ServerSocket(8080, 128, InetAddress.getByName("127.0.0.1"))) {
             serverSocket.setSoTimeout(5000);
@@ -34,7 +35,7 @@ class ViewerClientTest {
             });
             List<Socket> listConnections = new ArrayList<>();
             try {
-                for (int i = 0; i < 1000; i++) {
+                for (int i = 0; i < viewers; i++) {
                     listConnections.add(serverSocket.accept());
                 }
                 Set<Long> setMemberIds = new HashSet<>();
@@ -48,7 +49,7 @@ class ViewerClientTest {
                         assertEquals(viewerSignal, readSignal(dataInputStream));
                     }
                 }
-                for (long memberId = 1; memberId <= 1000; memberId++) {
+                for (long memberId = 1; memberId <= viewers; memberId++) {
                     assertTrue(setMemberIds.contains(memberId));
                 }
             } finally {

@@ -16,7 +16,7 @@ model/ViewerSignalStore                세미나와 회원별 마지막 수신 �
 
 [Netty 서버](netty-server/src/main/java/com/seminarhub/monitoring/NettyServerApplication.java)와 [모바일 서버](mobile/src/main/java/com/seminarhub/monitoring/mobile/MonitoringSubscriber.java)는 각각 파이프라인을 구성합니다. 두 서버 모두 4바이트 빅엔디언 헤더에 [Protobuf 본문](protocol/src/main/proto/monitoring.proto)의 길이를 기록합니다. Netty 서버는 요청 본문을 최대 64 KiB까지 받습니다. 헤더를 포함한 최대 프레임 크기는 65,540바이트입니다. 모바일 서버는 최대 16 MiB의 목록을 받습니다.
 
-두 서버의 Netty I/O 그룹 크기는 각각 6입니다. Netty 서버는 이 중 한 이벤트 루프에서 시청 신호 기록과 스냅샷 생성을 순서대로 처리합니다. 모바일 서버도 구독 연결 하나를 한 이벤트 루프에서 처리합니다.
+Netty 서버는 I/O 이벤트 루프 12개 중 하나에서 시청 신호 기록과 스냅샷 생성을 순서대로 처리합니다. 모바일 서버는 I/O 이벤트 루프 6개 중 하나에서 구독 연결을 처리합니다.
 
 - 클라이언트는 `ViewerSignal`에 `seminar_id`와 `member_id`를 담아 보냅니다. 같은 회원이 같은 세미나에서 신호를 다시 보내면 마지막 수신 시각만 갱신합니다.
 - 모바일 서버는 연결 직후 `Subscribe`를 한 번 보냅니다.
@@ -51,7 +51,7 @@ curl.exe -N http://127.0.0.1:8081/api/seminars/1/events
 .\gradlew.bat :live-monitoring:client:run
 ```
 
-[ViewerClient](client/src/main/java/com/seminarhub/monitoring/client/ViewerClient.java)는 가상 시청자 1,000명을 위해 `127.0.0.1:8080`에 시청자당 TCP 연결을 하나씩 엽니다. Ctrl+C로 종료할 때까지 같은 연결로 1초마다 시청 신호를 보냅니다.
+[ViewerClient](client/src/main/java/com/seminarhub/monitoring/client/ViewerClient.java)는 가상 시청자 10,000명을 위해 `127.0.0.1:8080`에 시청자당 TCP 연결을 하나씩 엽니다. 모든 연결이 완료되면 Ctrl+C로 종료할 때까지 100ms마다 각 연결에 시청 신호를 하나씩 보냅니다. 목표 전송량은 초당 100,000건입니다.
 
 **5. 다른 터미널에서 현재 인원 조회**
 
@@ -63,7 +63,7 @@ SSE는 연결 직후와 인원 또는 연결 상태가 바뀔 때 `viewers` 이�
 
 ```text
 event:viewers
-data:{"seminarId":1,"available":true,"viewerCount":1000}
+data:{"seminarId":1,"available":true,"viewerCount":10000}
 ```
 
 시청 신호가 모두 만료되면 인원은 0명이 됩니다. 첫 현황을 받기 전이나 TCP 연결이 끊긴 동안 조회 API는 HTTP 503을 반환하고 SSE는 `available: false`, `viewerCount: null`을 알립니다. 모바일 서버는 연결이 복구되면 자동으로 다시 구독합니다.

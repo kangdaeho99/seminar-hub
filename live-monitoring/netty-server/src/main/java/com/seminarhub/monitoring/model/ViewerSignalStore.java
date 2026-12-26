@@ -9,28 +9,30 @@ import java.util.Map;
 
 public final class ViewerSignalStore {
 
-    private final Map<Long, Map<Long, Instant>> mapViewersBySeminar = new LinkedHashMap<>();
+    private final Map<Long, LinkedHashMap<Long, Instant>> mapViewersBySeminar = new LinkedHashMap<>();
 
     public void recordViewerSignal(ViewerSignal viewerSignal, Instant instantReceivedAt) {
         long seminarId = viewerSignal.getSeminarId();
-        Map<Long, Instant> viewers = mapViewersBySeminar.computeIfAbsent(seminarId, ignored -> new LinkedHashMap<>());
-        viewers.put(viewerSignal.getMemberId(), instantReceivedAt);
+        LinkedHashMap<Long, Instant> viewers = mapViewersBySeminar.computeIfAbsent(
+            seminarId, ignored -> new LinkedHashMap<>());
+        viewers.putLast(viewerSignal.getMemberId(), instantReceivedAt);
     }
 
     public ViewerSignalList snapshotViewerSignals(Instant instantNow) {
         Instant instantCutoff = instantNow.minusSeconds(10);
         ViewerSignalList.Builder viewerSignalListBuilder = ViewerSignalList.newBuilder();
-        Iterator<Map.Entry<Long, Map<Long, Instant>>> seminars = mapViewersBySeminar.entrySet().iterator();
+        Iterator<Map.Entry<Long, LinkedHashMap<Long, Instant>>> seminars = mapViewersBySeminar.entrySet().iterator();
         while (seminars.hasNext()) {
-            Map.Entry<Long, Map<Long, Instant>> seminar = seminars.next();
-            Map<Long, Instant> viewers = seminar.getValue();
+            Map.Entry<Long, LinkedHashMap<Long, Instant>> seminar = seminars.next();
+            LinkedHashMap<Long, Instant> viewers = seminar.getValue();
 
             Iterator<Instant> timestamps = viewers.values().iterator();
             while (timestamps.hasNext()) {
                 Instant lastSignal = timestamps.next();
-                if (!lastSignal.isAfter(instantCutoff)) {
-                    timestamps.remove();
+                if (lastSignal.isAfter(instantCutoff)) {
+                    break;
                 }
+                timestamps.remove();
             }
 
             if (viewers.isEmpty()) {

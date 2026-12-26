@@ -18,7 +18,7 @@ import java.util.concurrent.TimeUnit;
 public final class ViewerClient {
 
     public static void main(String[] args) throws InterruptedException {
-        int viewers = 1000;
+        int viewers = 10_000;
         EventLoopGroup eventLoopGroup = new MultiThreadIoEventLoopGroup(6, NioIoHandler.newFactory());
         LengthFieldPrepender lengthFieldPrepender = new LengthFieldPrepender(Integer.BYTES);
         ProtobufEncoder protobufEncoder = new ProtobufEncoder();
@@ -41,12 +41,16 @@ public final class ViewerClient {
                     .setViewerSignal(ViewerSignal.newBuilder().setSeminarId(1).setMemberId(memberId)).build());
             }
 
-            while (true) {
+            while (!Thread.currentThread().isInterrupted()) {
+                long startedAt = System.nanoTime();
                 mapViewerSignals.forEach(Channel::writeAndFlush);
-                Thread.sleep(1000);
+                long elapsed = System.nanoTime() - startedAt;
+                TimeUnit.NANOSECONDS.sleep(TimeUnit.MILLISECONDS.toNanos(100) - elapsed);
             }
         } finally {
             eventLoopGroup.shutdownGracefully(0, 5, TimeUnit.SECONDS).syncUninterruptibly();
         }
     }
 }
+
+

@@ -5,6 +5,7 @@ import com.seminarhub.monitoring.protocol.MonitoringMessage;
 import com.seminarhub.monitoring.protocol.ViewerSignalList;
 import com.seminarhub.monitoring.tcp.ViewerSignalHandler;
 import io.netty.bootstrap.ServerBootstrap;
+import io.netty.buffer.PooledByteBufAllocator;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelInitializer;
 import io.netty.channel.ChannelOption;
@@ -25,7 +26,7 @@ import java.util.concurrent.TimeUnit;
 public final class NettyServerApplication {
 
     public static void main(String[] args) throws InterruptedException {
-        EventLoopGroup eventLoops = new MultiThreadIoEventLoopGroup(6, NioIoHandler.newFactory());
+        EventLoopGroup eventLoops = new MultiThreadIoEventLoopGroup(12, NioIoHandler.newFactory());
         try {
             EventLoop processing = eventLoops.next();
             ChannelGroup subscribers = new DefaultChannelGroup(processing);
@@ -47,6 +48,7 @@ public final class NettyServerApplication {
                     }
                 })
                 .childOption(ChannelOption.AUTO_READ, true)
+                .childOption(ChannelOption.ALLOCATOR, PooledByteBufAllocator.DEFAULT)
                 .bind("127.0.0.1", 8080).sync().channel();
 
             processing.scheduleAtFixedRate(new Runnable() {
