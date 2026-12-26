@@ -1,12 +1,4 @@
 
-## **🤝 Seminar-Hub Service **
-
-> Seminar-Hub Provides the REST API Server
-
-순수 Java 소켓 HTTP 클라이언트 실습: [socket 모듈 실행 안내](socket/README.md)
-
-[세미나 실시간 시청 현황 · Netty 시청 신호 수집과 모바일 서버의 HTTP 및 SSE 연동](live-monitoring/README.md)
-
 ## 📕 Tech Stack
 - Java
 - Spring Boot 4.0.0 (현재 빌드: common, data, settlement-api, batch)

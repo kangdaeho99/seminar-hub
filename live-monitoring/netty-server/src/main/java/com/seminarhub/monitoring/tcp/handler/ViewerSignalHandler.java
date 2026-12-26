@@ -1,4 +1,4 @@
-package com.seminarhub.monitoring.tcp;
+package com.seminarhub.monitoring.tcp.handler;
 
 import com.seminarhub.monitoring.model.ViewerSignalStore;
 import com.seminarhub.monitoring.protocol.MonitoringMessage;

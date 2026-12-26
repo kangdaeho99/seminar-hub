@@ -3,7 +3,7 @@ package com.seminarhub.monitoring;
 import com.seminarhub.monitoring.model.ViewerSignalStore;
 import com.seminarhub.monitoring.protocol.MonitoringMessage;
 import com.seminarhub.monitoring.protocol.ViewerSignalList;
-import com.seminarhub.monitoring.tcp.ViewerSignalHandler;
+import com.seminarhub.monitoring.tcp.handler.ViewerSignalHandler;
 import io.netty.bootstrap.ServerBootstrap;
 import io.netty.buffer.PooledByteBufAllocator;
 import io.netty.channel.Channel;

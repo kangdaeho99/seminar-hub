@@ -8,7 +8,8 @@ dependencies {
     implementation libs.bootStarterWebmvc
     implementation project(':live-monitoring:protocol')
     implementation libs.nettyCodecProtobuf
-    implementation libs.nettyHandler
+    compileOnly libs.lombok
+    annotationProcessor libs.lombok
 
     testImplementation libs.bootStarterTest
     testImplementation testFixtures(project(':live-monitoring:netty-server'))
