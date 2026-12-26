@@ -25,6 +25,9 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public final class MonitoringSubscriber {
 
+    @Value("${monitoring.tcp.address}")
+    private String tcpAddress;
+
     @Value("${monitoring.tcp.port}")
     private int tcpPort;
 
@@ -48,7 +51,7 @@ public final class MonitoringSubscriber {
                         viewerSignalListHandler);
                 }
             })
-            .connect("127.0.0.1", tcpPort).sync().channel();
+            .connect(tcpAddress, tcpPort).sync().channel();
 
         MonitoringMessage subscription = MonitoringMessage.newBuilder()
             .setSubscribe(Subscribe.getDefaultInstance())
