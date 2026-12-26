@@ -4,3 +4,7 @@ monitoring:
     port: 8080
     reconnect-delay-seconds: 1
     read-timeout-seconds: 10
+
+logging:
+  level:
+    root: DEBUG

@@ -43,7 +43,7 @@ class ViewerClientTest {
                     socket.setSoTimeout(2000);
                     DataInputStream dataInputStream = new DataInputStream(socket.getInputStream());
                     ViewerSignal viewerSignal = readSignal(dataInputStream);
-                    assertEquals(1, viewerSignal.getSeminarId());
+                    assertEquals(viewerSignal.getMemberId(), viewerSignal.getSeminarId());
                     setMemberIds.add(viewerSignal.getMemberId());
                     for (int round = 1; round < 12; round++) {
                         assertEquals(viewerSignal, readSignal(dataInputStream));

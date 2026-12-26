@@ -38,7 +38,7 @@ public final class ViewerClient {
             for (int memberId = 1; memberId <= viewers; memberId++) {
                 Channel channelViewer = bootstrap.connect().sync().channel();
                 mapViewerSignals.put(channelViewer, MonitoringMessage.newBuilder()
-                    .setViewerSignal(ViewerSignal.newBuilder().setSeminarId(1).setMemberId(memberId)).build());
+                    .setViewerSignal(ViewerSignal.newBuilder().setSeminarId(memberId).setMemberId(memberId)).build());
             }
 
             while (!Thread.currentThread().isInterrupted()) {
