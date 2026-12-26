@@ -5,7 +5,7 @@ plugins {
 
 dependencies {
     implementation platform(libs.springBootBom)
-    implementation libs.bootStarterWebmvc
+    implementation libs.bootStarter
     implementation project(':live-monitoring:protocol')
     implementation libs.nettyCodecProtobuf
     compileOnly libs.lombok

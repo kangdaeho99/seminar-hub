@@ -1,24 +1,21 @@
-package com.seminarhub.monitoring.mobile.tcp.handler;
+package com.seminarhub.monitoring.mobile.tcp;
 
-import com.seminarhub.monitoring.mobile.model.ViewerCountStore;
 import com.seminarhub.monitoring.protocol.MonitoringMessage;
 import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.SimpleChannelInboundHandler;
-import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 @Component
 @ChannelHandler.Sharable
-@RequiredArgsConstructor
+@Slf4j
 public final class ViewerSignalListHandler extends SimpleChannelInboundHandler<MonitoringMessage> {
-
-    private final ViewerCountStore store;
 
     @Override
     protected void channelRead0(ChannelHandlerContext context, MonitoringMessage message) {
         if (message.hasViewerSignalList()) {
-            store.replaceViewerCounts(message.getViewerSignalList());
+            log.debug("Received viewer signals for {} seminars", message.getViewerSignalList().getSeminarsCount());
         }
     }
 }

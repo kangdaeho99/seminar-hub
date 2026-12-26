@@ -1,6 +1,5 @@
 package com.seminarhub.monitoring.mobile.tcp;
 
-import com.seminarhub.monitoring.mobile.tcp.handler.ViewerSignalListHandler;
 import com.seminarhub.monitoring.protocol.MonitoringMessage;
 import com.seminarhub.monitoring.protocol.Subscribe;
 import io.netty.bootstrap.Bootstrap;
