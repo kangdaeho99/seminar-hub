@@ -8,6 +8,7 @@ dependencies {
     implementation libs.bootStarter
     implementation project(':live-monitoring:protocol')
     implementation libs.nettyCodecProtobuf
+    implementation libs.nettyHandler
     compileOnly libs.lombok
     annotationProcessor libs.lombok
 

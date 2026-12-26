@@ -1,10 +1,10 @@
 package com.seminarhub.monitoring.mobile.tcp;
 
 import com.seminarhub.monitoring.protocol.MonitoringMessage;
-import com.seminarhub.monitoring.protocol.Subscribe;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelInitializer;
+import io.netty.channel.ChannelOption;
 import io.netty.channel.EventLoopGroup;
 import io.netty.channel.MultiThreadIoEventLoopGroup;
 import io.netty.channel.nio.NioIoHandler;
@@ -13,32 +13,34 @@ import io.netty.handler.codec.LengthFieldBasedFrameDecoder;
 import io.netty.handler.codec.LengthFieldPrepender;
 import io.netty.handler.codec.protobuf.ProtobufDecoder;
 import io.netty.handler.codec.protobuf.ProtobufEncoder;
+import io.netty.handler.timeout.ReadTimeoutHandler;
 import jakarta.annotation.PreDestroy;
 import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 @Component
 @RequiredArgsConstructor
-public final class MonitoringSubscriber {
+@EnableConfigurationProperties(MonitoringTcpProperties.class)
+public final class MonitoringTcpClient {
 
-    @Value("${monitoring.tcp.address}")
-    private String tcpAddress;
-
-    @Value("${monitoring.tcp.port}")
-    private int tcpPort;
-
-    private final EventLoopGroup eventLoopGroup = new MultiThreadIoEventLoopGroup(1, NioIoHandler.newFactory());
+    private final MonitoringTcpProperties tcp;
     private final ViewerSignalListHandler viewerSignalListHandler;
+    private final EventLoopGroup eventLoopGroup = new MultiThreadIoEventLoopGroup(1, NioIoHandler.newFactory());
 
     @EventListener(ApplicationReadyEvent.class)
-    void subscribe() throws InterruptedException {
-        Channel channel = new Bootstrap()
+    void start() {
+        if (eventLoopGroup.isShuttingDown()) {
+            return;
+        }
+
+        new Bootstrap()
             .group(eventLoopGroup)
             .channel(NioSocketChannel.class)
+            .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, 10_000)
             .handler(new ChannelInitializer<>() {
                 @Override
                 protected void initChannel(Channel client) {
@@ -48,15 +50,18 @@ public final class MonitoringSubscriber {
                         new ProtobufDecoder(MonitoringMessage.getDefaultInstance()),
                         new LengthFieldPrepender(Integer.BYTES),
                         new ProtobufEncoder(),
+                        new ReadTimeoutHandler(tcp.readTimeoutSeconds()),
                         viewerSignalListHandler);
                 }
             })
-            .connect(tcpAddress, tcpPort).sync().channel();
-
-        MonitoringMessage subscription = MonitoringMessage.newBuilder()
-            .setSubscribe(Subscribe.getDefaultInstance())
-            .build();
-        channel.writeAndFlush(subscription).sync();
+            .connect(tcp.address(), tcp.port())
+            .channel().closeFuture()
+            .addListener(new ReconnectOnCloseListener(new Runnable() {
+                @Override
+                public void run() {
+                    start();
+                }
+            }, tcp.reconnectDelaySeconds()));
     }
 
     @PreDestroy

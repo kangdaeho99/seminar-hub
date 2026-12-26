@@ -38,6 +38,7 @@ protobuf-java = { module = "com.google.protobuf:protobuf-java", version.ref = "p
 protoc = { module = "com.google.protobuf:protoc", version.ref = "protobuf" }
 
 nettyCodecProtobuf = { module = "io.netty:netty-codec-protobuf", version.ref = "netty" }
+nettyHandler = { module = "io.netty:netty-handler", version.ref = "netty" }
 
 bootStarter.module = "org.springframework.boot:spring-boot-starter"
 bootStarterTest.module = "org.springframework.boot:spring-boot-starter-test"

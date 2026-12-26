@@ -2,3 +2,5 @@ monitoring:
   tcp:
     address: 127.0.0.1
     port: 8080
+    reconnect-delay-seconds: 1
+    read-timeout-seconds: 10
