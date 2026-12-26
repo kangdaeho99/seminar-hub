@@ -21,14 +21,11 @@ public final class ViewerSignalListHandler extends SimpleChannelInboundHandler<M
     @Override
     public void channelActive(ChannelHandlerContext context) {
         context.writeAndFlush(SUBSCRIBE).addListener(ChannelFutureListener.CLOSE_ON_FAILURE);
-        context.fireChannelActive();
     }
 
     @Override
     protected void channelRead0(ChannelHandlerContext context, MonitoringMessage message) {
-        if (message.hasViewerSignalList()) {
-            log.debug("Received viewer signals for {} seminars", message.getViewerSignalList().getSeminarsCount());
-        }
+        log.debug("Received viewer signals for {} seminars", message.getViewerSignalList().getSeminarsCount());
     }
 
     @Override
