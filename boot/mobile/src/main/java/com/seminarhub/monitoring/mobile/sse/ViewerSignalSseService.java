@@ -13,7 +13,6 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 @Service
 public final class ViewerSignalSseService {
 
-    // send()가 잠금 없이 순회하므로 등록된 목록은 수정하지 않고 새 목록으로 교체한다.
     private final Map<Long, List<SseEmitter>> subscriptions = new ConcurrentHashMap<>();
 
     public SseEmitter subscribe(long memberId) throws IOException {
