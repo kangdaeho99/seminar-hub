@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ko">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>세미나 구독 모니터 · SeminarHub</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="viewer.css">
+    <script defer src="viewer.js"></script>
+</head>
+<body>
+<header>
+    <div class="wrap brand">
+        <svg class="logo" viewBox="0 0 36 36" aria-hidden="true">
+            <rect width="36" height="36" rx="10" fill="currentColor" stroke="none"/>
+            <path stroke="white" stroke-width="2.8" d="M8 16v4m5-9v14m5-18v22m5-18v14m5-9v4"/>
+        </svg>
+        SeminarHub <span>Viewer Client</span>
+        <code id="host"></code>
+    </div>
+</header>
+<main class="wrap">
+    <div class="heading">
+        <h1>세미나 구독 모니터</h1>
+        <span id="status" role="status">연결 대기</span>
+    </div>
+    <form id="subscription">
+        <label for="seminarId">세미나 ID</label>
+        <div class="controls">
+            <input id="seminarId" name="seminarId" value="1" required inputmode="numeric"
+                   pattern="[0-9]{1,19}" title="숫자만 입력하세요" autocomplete="off">
+            <button type="submit">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="12" cy="12" r="1.8" fill="currentColor"/>
+                    <path d="M7.8 7.8a6 6 0 0 0 0 8.4m8.4 0a6 6 0 0 0 0-8.4M5 5a10 10 0 0 0 0 14m14 0a10 10 0 0 0 0-14"/>
+                </svg>
+                <span id="action">구독하기</span>
+            </button>
+            <button type="button" id="disconnect" disabled>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v9M6 5.5a9 9 0 1 0 12 0"/></svg>
+                연결 종료
+            </button>
+        </div>
+    </form>
+    <section aria-labelledby="logTitle">
+        <div class="toolbar">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 6 6 6-6 6m9 0h7"/></svg>
+            <h2 id="logTitle">이벤트 로그</h2>
+            <span id="received">수신 0건</span>
+            <button id="clear" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>
+                로그 지우기
+            </button>
+        </div>
+        <div id="log" role="log" aria-label="SSE 연결과 수신 기록" tabindex="0"></div>
+    </section>
+</main>
+</body>
+</html>

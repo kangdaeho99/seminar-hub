@@ -1,0 +1,67 @@
+* { box-sizing: border-box; }
+body {
+    margin: 0;
+    background: #f4f6fa;
+    color: #152039;
+    font: 15px/1.5 "Segoe UI", "Malgun Gothic", sans-serif;
+    letter-spacing: -.025em;
+}
+svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.wrap { width: min(920px, 92%); margin: auto; }
+header { background: white; border-bottom: 1px solid #dfe4ed; }
+.brand, .heading, .controls, .toolbar, button, #status { display: flex; align-items: center; }
+.brand { height: 72px; font-size: 21px; font-weight: 700; letter-spacing: -.04em; }
+.logo { width: 34px; height: 34px; color: #315ee8; margin-right: 10px; }
+.brand span { margin-left: 16px; padding-left: 16px; border-left: 1px solid #dae0ea; font: 500 15px "Segoe UI", sans-serif; color: #64718a; }
+code, input, #log { font-family: Consolas, "SFMono-Regular", monospace; letter-spacing: 0; }
+#host { margin-left: auto; color: #59677e; font-size: 14px; font-weight: 400; }
+.heading { margin: clamp(32px, 7vh, 76px) 0 24px; justify-content: space-between; }
+h1, h2 { margin: 0; }
+h1 { font-size: clamp(22px, 4vw, 32px); letter-spacing: -.055em; }
+#status { gap: 8px; font-size: 14px; font-weight: 600; color: #616d82; }
+#status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 4px #e5e8ee; }
+#status[data-state="open"] { color: #087d5b; }
+#status[data-state="open"]::before { background: #0cb47b; box-shadow: 0 0 0 4px #d2f4e8; }
+#status[data-state="pending"] { color: #945400; }
+#status[data-state="error"] { color: #b93830; }
+form, section { border-radius: 16px; box-shadow: 0 3px 8px #19244806; }
+form { padding: 24px 28px 28px; border: 1px solid #dfe4ed; background: white; }
+label { display: block; margin-bottom: 10px; font-weight: 600; }
+.controls { gap: 12px; }
+input, button { height: 46px; border-radius: 9px; border: 1px solid #ccd4e1; }
+input { min-width: 0; flex: 1; padding: 0 15px; font-size: 17px; color: inherit; }
+button { gap: 8px; justify-content: center; cursor: pointer; padding: 0 22px; background: white; color: #37435b; font: inherit; font-weight: 600; }
+button:hover { background: #f3f6fb; }
+button:disabled { opacity: .45; cursor: default; }
+button[type=submit] { background: #315ee8; color: white; border-color: transparent; min-width: 147px; }
+button[type=submit]:hover { background: #224bc9; }
+:focus-visible { outline: 3px solid #93b4ff; outline-offset: 2px; }
+section { margin: 22px 0 46px; background: #121b30; color: #edf2ff; overflow: hidden; }
+.toolbar { padding: 14px 26px; gap: 10px; border-bottom: 1px solid #2c3952; background: #1b2740; }
+h2 { font-size: 16px; }
+#received { font-size: 13px; color: #b5c6e7; margin-left: 6px; }
+#clear { margin-left: auto; color: #ced9ed; font-size: 13px; font-weight: 500; background: transparent; padding: 0 3px; height: 34px; border: none; }
+#clear:hover { color: white; }
+#clear svg { width: 16px; }
+#log { height: clamp(275px, 37vh, 480px); overflow-y: auto; font-size: 15px; line-height: 1.7; padding: 9px 28px; }
+#log:empty::before { content: "새 로그가 여기에 표시됩니다."; display: block; color: #9aaaca; padding-top: 14px; font: 14px "Malgun Gothic", sans-serif; }
+.entry { display: grid; grid-template-columns: 112px 68px 1fr; gap: 14px; padding: 16px 0; align-items: baseline; }
+.entry + .entry { border-top: 1px solid #25324a; }
+.entry time { font-size: 14px; color: #9aaaca; }
+.entry strong { font-size: 13px; color: #91b3ff; }
+.entry.open strong, .entry.data strong { color: #60e5b1; }
+.entry.error strong { color: #ffb880; }
+.entry span { white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 620px) {
+    .brand { height: 62px; font-size: 19px; }
+    .brand span { display: none; }
+    #host { font-size: 12px; }
+    form { padding: 18px; }
+    .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    input { grid-column: 1/-1; }
+    button, button[type=submit] { min-width: 0; font-size: 14px; padding: 0 6px; }
+    .toolbar { padding: 10px 16px; gap: 6px; }
+    #log { padding: 6px 18px; font-size: 14px; height: 40vh; }
+    .entry { grid-template-columns: auto 1fr; gap: 5px 14px; padding: 12px 0; }
+    .entry span { grid-column: 1/-1; }
+}

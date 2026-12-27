@@ -40,6 +40,9 @@ public class Seminar extends AuditMetadata {
     @Column
     private Long participantsCount;
 
+    @Column(nullable = false)
+    private boolean monitoringEventEligible;
+
     public void update(String name, String explanation, Long price, Long maxParticipants, Long participantsCount) {
         if (name != null) this.name = name;
         if (explanation != null) this.explanation = explanation;

@@ -3,9 +3,14 @@ plugins {
     alias(libs.plugins.spring.boot)
 }
 
+sourceSets.main.resources.srcDir rootProject.file('live-monitoring/client/src/main/web')
+
 dependencies {
     implementation platform(libs.springBootBom)
-    implementation libs.bootStarter
+    implementation libs.bootStarterWebmvc
+    implementation libs.bootStarterDataJpa
+    implementation project(':data')
+    runtimeOnly libs.postgresql
     implementation project(':live-monitoring:protocol')
     implementation libs.nettyCodecProtobuf
     implementation libs.nettyHandler

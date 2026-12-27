@@ -1,4 +1,4 @@
-package com.seminarhub.monitoring.mobile;
+package com.seminarhub;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
