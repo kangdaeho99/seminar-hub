@@ -1,65 +1,52 @@
 package com.seminarhub.monitoring.mobile.sse;
 
-import com.seminarhub.monitoring.protocol.SeminarViewers;
 import java.io.IOException;
 import java.time.Duration;
-import java.util.LinkedHashMap;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CopyOnWriteArrayList;
-import org.springframework.http.MediaType;
+import lombok.SneakyThrows;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 @Service
 public final class ViewerSignalSseService {
 
-    private final Map<Long, List<SseEmitter>> subscribersBySeminarId = new ConcurrentHashMap<>();
+    // send()가 잠금 없이 순회하므로 등록된 목록은 수정하지 않고 새 목록으로 교체한다.
+    private final Map<Long, List<SseEmitter>> subscriptions = new ConcurrentHashMap<>();
 
-    public SseEmitter subscribe(long seminarId, String lastEventId) throws IOException {
+    public SseEmitter subscribe(long memberId) throws IOException {
         SseEmitter emitter = new SseEmitter(Duration.ofMinutes(30).toMillis());
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("seminarId", seminarId);
-        if (!lastEventId.isEmpty()) {
-            data.put("lastEventId", lastEventId);
-        }
-        emitter.send(SseEmitter.event()
-            .id(UUID.randomUUID().toString())
-            .name("connected")
-            .data(data, MediaType.APPLICATION_JSON));
-        emitter.onCompletion(() -> unsubscribe(seminarId, emitter));
-        subscribersBySeminarId.compute(seminarId, (id, subscribers) -> {
-            if (subscribers == null) {
-                subscribers = new CopyOnWriteArrayList<>();
-            }
+        emitter.send(SseEmitter.event().name("connected").data(""));
+
+        synchronized (subscriptions) {
+            List<SseEmitter> subscribers = new ArrayList<>(subscriptions.getOrDefault(memberId, List.of()));
             subscribers.add(emitter);
-            return subscribers;
+            subscriptions.put(memberId, subscribers);
+        }
+
+        emitter.onCompletion(new Runnable() {
+            @Override
+            public void run() {
+                synchronized (subscriptions) {
+                    List<SseEmitter> subscribers = new ArrayList<>(subscriptions.get(memberId));
+                    subscribers.remove(emitter);
+                    if (subscribers.isEmpty()) {
+                        subscriptions.remove(memberId);
+                    } else {
+                        subscriptions.put(memberId, subscribers);
+                    }
+                }
+            }
         });
         return emitter;
     }
 
-    public boolean hasSubscribers(long seminarId) {
-        return subscribersBySeminarId.containsKey(seminarId);
-    }
-
-    public void send(SeminarViewers seminar) {
-        long seminarId = seminar.getSeminarId();
-        Map<String, Object> data = Map.of("seminarId", seminarId, "viewerCount", seminar.getMemberIdsCount());
-        for (SseEmitter emitter : subscribersBySeminarId.getOrDefault(seminarId, List.of())) {
-            try {
-                emitter.send(data, MediaType.APPLICATION_JSON);
-            } catch (IOException | IllegalStateException disconnected) {
-                unsubscribe(seminarId, emitter);
-            }
+    @SneakyThrows(IOException.class)
+    public void send(long seminarId, long memberId) {
+        for (SseEmitter emitter : subscriptions.getOrDefault(memberId, List.of())) {
+            emitter.send(seminarId);
         }
-    }
-
-    private void unsubscribe(long seminarId, SseEmitter emitter) {
-        subscribersBySeminarId.computeIfPresent(seminarId, (id, subscribers) -> {
-            subscribers.remove(emitter);
-            return subscribers.isEmpty() ? null : subscribers;
-        });
     }
 }

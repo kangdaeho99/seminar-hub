@@ -26,10 +26,10 @@ h1 { font-size: clamp(22px, 4vw, 32px); letter-spacing: -.055em; }
 #status[data-state="error"] { color: #b93830; }
 form, section { border-radius: 16px; box-shadow: 0 3px 8px #19244806; }
 form { padding: 24px 28px 28px; border: 1px solid #dfe4ed; background: white; }
-label { display: block; margin-bottom: 10px; font-weight: 600; }
-.controls { gap: 12px; }
+label { min-width: 0; flex: 1; font-weight: 600; }
+.controls { gap: 12px; align-items: flex-end; }
 input, button { height: 46px; border-radius: 9px; border: 1px solid #ccd4e1; }
-input { min-width: 0; flex: 1; padding: 0 15px; font-size: 17px; color: inherit; }
+input { display: block; margin-top: 10px; width: 100%; padding: 0 15px; font-size: 17px; color: inherit; }
 button { gap: 8px; justify-content: center; cursor: pointer; padding: 0 22px; background: white; color: #37435b; font: inherit; font-weight: 600; }
 button:hover { background: #f3f6fb; }
 button:disabled { opacity: .45; cursor: default; }
@@ -49,7 +49,7 @@ h2 { font-size: 16px; }
 .entry + .entry { border-top: 1px solid #25324a; }
 .entry time { font-size: 14px; color: #9aaaca; }
 .entry strong { font-size: 13px; color: #91b3ff; }
-.entry.open strong, .entry.data strong { color: #60e5b1; }
+.entry.data strong { color: #60e5b1; }
 .entry.error strong { color: #ffb880; }
 .entry span { white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 620px) {
@@ -57,8 +57,9 @@ h2 { font-size: 16px; }
     .brand span { display: none; }
     #host { font-size: 12px; }
     form { padding: 18px; }
-    .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    input { grid-column: 1/-1; }
+    .controls { display: grid; grid-template-columns: 1fr 1fr; }
+    .controls { gap: 10px; }
+    label { grid-column: 1/-1; }
     button, button[type=submit] { min-width: 0; font-size: 14px; padding: 0 6px; }
     .toolbar { padding: 10px 16px; gap: 6px; }
     #log { padding: 6px 18px; font-size: 14px; height: 40vh; }

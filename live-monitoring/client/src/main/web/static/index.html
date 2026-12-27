@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>세미나 구독 모니터 · SeminarHub</title>
+    <title>멤버별 시청 현황 · SeminarHub</title>
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="viewer.css">
     <script defer src="viewer.js"></script>
@@ -21,14 +21,14 @@
 </header>
 <main class="wrap">
     <div class="heading">
-        <h1>세미나 구독 모니터</h1>
+        <h1>멤버별 시청 현황</h1>
         <span id="status" role="status">연결 대기</span>
     </div>
     <form id="subscription">
-        <label for="seminarId">세미나 ID</label>
         <div class="controls">
-            <input id="seminarId" name="seminarId" value="1" required inputmode="numeric"
-                   pattern="[0-9]{1,19}" title="숫자만 입력하세요" autocomplete="off">
+            <label for="memberId">멤버 ID
+                <input id="memberId" name="memberId" required inputmode="numeric" autocomplete="off">
+            </label>
             <button type="submit">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                     <circle cx="12" cy="12" r="1.8" fill="currentColor"/>

@@ -43,9 +43,12 @@ public final class ViewerSignalListHandler extends SimpleChannelInboundHandler<M
             public void run() {
                 for (SeminarViewers seminar : message.getViewerSignalList().getSeminarsList()) {
                     long seminarId = seminar.getSeminarId();
-                    if (viewerSignalSseService.hasSubscribers(seminarId)
-                        && seminarRepository.existsByIdAndMonitoringEventEligibleTrueAndDeletedAtIsNull(seminarId)) {
-                        viewerSignalSseService.send(seminar);
+                    if (!seminarRepository.existsByIdAndMonitoringEventEligibleTrueAndDeletedAtIsNull(seminarId)) {
+                        continue;
+                    }
+
+                    for (long memberId : seminar.getMemberIdsList()) {
+                        viewerSignalSseService.send(seminarId, memberId);
                     }
                 }
             }
