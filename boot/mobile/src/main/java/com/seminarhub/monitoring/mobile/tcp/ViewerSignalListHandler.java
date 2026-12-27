@@ -12,6 +12,9 @@ import io.netty.channel.SimpleChannelInboundHandler;
 import io.netty.util.concurrent.DefaultEventExecutorGroup;
 import io.netty.util.concurrent.EventExecutorGroup;
 import jakarta.annotation.PreDestroy;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -41,9 +44,16 @@ public final class ViewerSignalListHandler extends SimpleChannelInboundHandler<M
         processing.execute(new Runnable() {
             @Override
             public void run() {
-                for (SeminarViewers seminar : message.getViewerSignalList().getSeminarsList()) {
+                List<SeminarViewers> seminars = message.getViewerSignalList().getSeminarsList();
+                List<Long> seminarIds = new ArrayList<>(seminars.size());
+                for (SeminarViewers seminar : seminars) {
+                    seminarIds.add(seminar.getSeminarId());
+                }
+
+                Set<Long> eligibleIds = seminarRepository.findMonitoringEligibleIds(seminarIds);
+                for (SeminarViewers seminar : seminars) {
                     long seminarId = seminar.getSeminarId();
-                    if (!seminarRepository.existsByIdAndMonitoringEventEligibleTrueAndDeletedAtIsNull(seminarId)) {
+                    if (!eligibleIds.contains(seminarId)) {
                         continue;
                     }
 
