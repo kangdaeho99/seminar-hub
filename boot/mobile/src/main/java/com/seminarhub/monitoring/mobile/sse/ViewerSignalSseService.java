@@ -6,11 +6,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import lombok.SneakyThrows;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 @Service
+@Slf4j
 public final class ViewerSignalSseService {
 
     private final Map<Long, List<SseEmitter>> subscriptions = new ConcurrentHashMap<>();
@@ -42,10 +43,13 @@ public final class ViewerSignalSseService {
         return emitter;
     }
 
-    @SneakyThrows(IOException.class)
     public void send(long seminarId, long memberId) {
         for (SseEmitter emitter : subscriptions.getOrDefault(memberId, List.of())) {
-            emitter.send(seminarId);
+            try {
+                emitter.send(seminarId);
+            } catch (IOException | IllegalStateException e) {
+                log.debug("SSE send failed for member {} ({})", memberId, e.getMessage());
+            }
         }
     }
 }
