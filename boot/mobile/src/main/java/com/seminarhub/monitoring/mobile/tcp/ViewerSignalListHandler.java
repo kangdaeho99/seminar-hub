@@ -9,8 +9,10 @@ import io.netty.channel.ChannelFutureListener;
 import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.SimpleChannelInboundHandler;
-import io.netty.util.AttributeKey;
+import io.netty.util.concurrent.DefaultEventExecutorGroup;
 import io.netty.util.concurrent.EventExecutorGroup;
+import jakarta.annotation.PreDestroy;
+import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -21,15 +23,13 @@ import org.springframework.stereotype.Component;
 @Slf4j
 public final class ViewerSignalListHandler extends SimpleChannelInboundHandler<MonitoringMessage> {
 
-    static final AttributeKey<EventExecutorGroup> PROCESSING =
-        AttributeKey.valueOf(ViewerSignalListHandler.class, "processing");
-
     private static final MonitoringMessage SUBSCRIBE = MonitoringMessage.newBuilder()
         .setSubscribe(Subscribe.getDefaultInstance())
         .build();
 
     private final SeminarRepository seminarRepository;
     private final ViewerSignalSseService viewerSignalSseService;
+    private final EventExecutorGroup processing = new DefaultEventExecutorGroup(1);
 
     @Override
     public void channelActive(ChannelHandlerContext context) {
@@ -38,7 +38,6 @@ public final class ViewerSignalListHandler extends SimpleChannelInboundHandler<M
 
     @Override
     protected void channelRead0(ChannelHandlerContext context, MonitoringMessage message) {
-        EventExecutorGroup processing = context.channel().attr(PROCESSING).get();
         processing.execute(new Runnable() {
             @Override
             public void run() {
@@ -57,5 +56,10 @@ public final class ViewerSignalListHandler extends SimpleChannelInboundHandler<M
     public void exceptionCaught(ChannelHandlerContext context, Throwable cause) {
         log.warn("Monitoring connection failed", cause);
         context.close();
+    }
+
+    @PreDestroy
+    void shutdown() {
+        processing.shutdownGracefully(0, 5, TimeUnit.SECONDS).syncUninterruptibly();
     }
 }

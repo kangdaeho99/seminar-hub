@@ -15,7 +15,6 @@ import com.seminarhub.monitoring.protocol.MonitoringMessage;
 import com.seminarhub.monitoring.protocol.SeminarViewers;
 import com.seminarhub.monitoring.protocol.ViewerSignalList;
 import io.netty.channel.embedded.EmbeddedChannel;
-import io.netty.util.concurrent.ImmediateEventExecutor;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -35,7 +34,6 @@ class ViewerSignalListHandlerTest {
 
         ViewerSignalListHandler handler = new ViewerSignalListHandler(repository, service);
         EmbeddedChannel channel = new EmbeddedChannel(handler);
-        channel.attr(ViewerSignalListHandler.PROCESSING).set(ImmediateEventExecutor.INSTANCE);
         try {
             channel.writeInbound(MonitoringMessage.newBuilder()
                 .setViewerSignalList(ViewerSignalList.newBuilder()
@@ -45,6 +43,7 @@ class ViewerSignalListHandlerTest {
                 .build());
         } finally {
             channel.finishAndReleaseAll();
+            handler.shutdown();
         }
 
         verify(repository).existsByIdAndMonitoringEventEligibleTrueAndDeletedAtIsNull(7L);
