@@ -8,7 +8,6 @@ import java.util.Optional;
 import java.util.Set;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
 
 public interface SeminarRepository extends JpaRepository<Seminar, Long>, SeminarRepositoryCustom {
 
@@ -19,9 +18,8 @@ public interface SeminarRepository extends JpaRepository<Seminar, Long>, Seminar
     @Query("""
         select s.id
         from Seminar s
-        where s.id in :ids
-          and s.monitoringEventEligible = true
+        where s.monitoringEventEligible = true
           and s.deletedAt is null
         """)
-    Set<Long> findMonitoringEligibleIds(@Param("ids") Collection<Long> ids);
+    Set<Long> findMonitoringEligibleIds();
 }
