@@ -7,7 +7,6 @@ include 'boot:settlement-api'
 include 'boot:batch'
 include 'boot:mobile'
 include 'spring'
-include 'socket'
 
 include 'live-monitoring:protocol'
 include 'live-monitoring:client'
