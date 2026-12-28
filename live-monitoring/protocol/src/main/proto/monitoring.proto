@@ -17,12 +17,7 @@ message MonitoringMessage {
 message Subscribe {}
 
 message ViewerSignalList {
-  repeated SeminarViewers seminars = 1;
-}
-
-message SeminarViewers {
-  int64 seminar_id = 1;
-  repeated int64 member_ids = 2;
+  repeated ViewerSignal signals = 1;
 }
 
 message ViewerSignal {

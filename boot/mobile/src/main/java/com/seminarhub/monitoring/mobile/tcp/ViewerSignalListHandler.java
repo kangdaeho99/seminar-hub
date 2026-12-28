@@ -3,8 +3,8 @@ package com.seminarhub.monitoring.mobile.tcp;
 import com.seminarhub.domain.seminar.repository.SeminarRepository;
 import com.seminarhub.monitoring.mobile.sse.ViewerSignalSseService;
 import com.seminarhub.monitoring.protocol.MonitoringMessage;
-import com.seminarhub.monitoring.protocol.SeminarViewers;
 import com.seminarhub.monitoring.protocol.Subscribe;
+import com.seminarhub.monitoring.protocol.ViewerSignal;
 import io.netty.channel.ChannelFutureListener;
 import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelHandlerContext;
@@ -39,19 +39,12 @@ public final class ViewerSignalListHandler extends SimpleChannelInboundHandler<M
 
     @Override
     protected void channelRead0(ChannelHandlerContext context, MonitoringMessage message) {
-        processing.execute(new Runnable() {
-            @Override
-            public void run() {
-                Set<Long> eligibleIds = seminarRepository.findMonitoringEligibleIds();
-                for (SeminarViewers seminar : message.getViewerSignalList().getSeminarsList()) {
-                    long seminarId = seminar.getSeminarId();
-                    if (!eligibleIds.contains(seminarId)) {
-                        continue;
-                    }
-
-                    for (long memberId : seminar.getMemberIdsList()) {
-                        viewerSignalSseService.send(seminarId, memberId);
-                    }
+        processing.execute(() -> {
+            Set<Long> eligibleIds = seminarRepository.findMonitoringEligibleIds();
+            for (ViewerSignal signal : message.getViewerSignalList().getSignalsList()) {
+                long seminarId = signal.getSeminarId();
+                if (eligibleIds.contains(seminarId)) {
+                    viewerSignalSseService.send(seminarId, signal.getMemberId());
                 }
             }
         });
