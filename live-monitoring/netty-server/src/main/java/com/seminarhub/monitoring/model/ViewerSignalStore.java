@@ -20,6 +20,6 @@ public final class ViewerSignalStore {
         while (timestamps.hasNext() && !timestamps.next().isAfter(cutoff)) {
             timestamps.remove();
         }
-        return ViewerSignalList.newBuilder().addAllSignals(signals.keySet()).build();
+        return ViewerSignalList.newBuilder( ).addAllSignals(signals.keySet()).build();
     }
 }
