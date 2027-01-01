@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
@@ -48,6 +49,19 @@ public final class ViewerSignalSseService {
                 emitter.send(seminarId);
             } catch (IOException | IllegalStateException e) {
                 log.debug("SSE send failed for member {} ({})", memberId, e.getMessage());
+            }
+        }
+    }
+
+    @Scheduled(fixedRate = 30_000)
+    public void sendHeartbeat() {
+        for (Map.Entry<Long, List<SseEmitter>> entry : subscriptions.entrySet()) {
+            for (SseEmitter emitter : entry.getValue()) {
+                try {
+                    emitter.send(SseEmitter.event().comment("heartbeat"));
+                } catch (IOException | IllegalStateException e) {
+                    log.debug("SSE heartbeat failed for member {} ({})", entry.getKey(), e.getMessage());
+                }
             }
         }
     }
