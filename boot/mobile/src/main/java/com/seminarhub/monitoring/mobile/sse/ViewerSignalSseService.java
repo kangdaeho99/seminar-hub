@@ -1,7 +1,6 @@
 package com.seminarhub.monitoring.mobile.sse;
 
 import java.io.IOException;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -17,7 +16,7 @@ public final class ViewerSignalSseService {
     private final Map<Long, List<SseEmitter>> subscriptions = new ConcurrentHashMap<>();
 
     public SseEmitter subscribe(long memberId) throws IOException {
-        SseEmitter emitter = new SseEmitter(Duration.ofMinutes(30).toMillis());
+        SseEmitter emitter = new SseEmitter(0L); // 비동기 요청 타임아웃 비활성화
         emitter.send(SseEmitter.event().name("connected").data(""));
 
         synchronized (subscriptions) {
