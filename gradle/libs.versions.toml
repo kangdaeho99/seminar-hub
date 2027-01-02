@@ -37,6 +37,7 @@ jacksonDatabind.module = "com.fasterxml.jackson.core:jackson-databind"
 protobuf-java = { module = "com.google.protobuf:protobuf-java", version.ref = "protobuf" }
 protoc = { module = "com.google.protobuf:protoc", version.ref = "protobuf" }
 
+nettyCodecBase = { module = "io.netty:netty-codec-base", version.ref = "netty" }
 nettyCodecProtobuf = { module = "io.netty:netty-codec-protobuf", version.ref = "netty" }
 nettyHandler = { module = "io.netty:netty-handler", version.ref = "netty" }
 

@@ -8,7 +8,6 @@ application {
 
 dependencies {
     implementation project(':live-monitoring:protocol')
-    implementation libs.nettyCodecProtobuf
 
     testImplementation platform(libs.springBootBom)
     testImplementation libs.junitJupiter

@@ -17,4 +17,14 @@ protobuf {
 
 dependencies {
     api libs.protobuf.java
+    api libs.nettyCodecBase
+
+    testImplementation platform(libs.springBootBom)
+    testImplementation libs.nettyCodecProtobuf
+    testImplementation libs.junitJupiter
+    testRuntimeOnly libs.junitPlatformLauncher
+}
+
+test {
+    useJUnitPlatform()
 }

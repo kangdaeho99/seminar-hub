@@ -1,16 +1,17 @@
 package com.seminarhub.monitoring.client;
 
 import com.seminarhub.monitoring.protocol.MonitoringMessage;
+import com.seminarhub.monitoring.protocol.MonitoringMessageEncoder;
 import com.seminarhub.monitoring.protocol.ViewerSignal;
 import io.netty.bootstrap.Bootstrap;
+import io.netty.buffer.PooledByteBufAllocator;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelInitializer;
+import io.netty.channel.ChannelOption;
 import io.netty.channel.EventLoopGroup;
 import io.netty.channel.MultiThreadIoEventLoopGroup;
 import io.netty.channel.nio.NioIoHandler;
 import io.netty.channel.socket.nio.NioSocketChannel;
-import io.netty.handler.codec.LengthFieldPrepender;
-import io.netty.handler.codec.protobuf.ProtobufEncoder;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -20,16 +21,16 @@ public final class ViewerClient {
     public static void main(String[] args) throws InterruptedException {
         int viewers = 10_000;
         EventLoopGroup eventLoopGroup = new MultiThreadIoEventLoopGroup(6, NioIoHandler.newFactory());
-        LengthFieldPrepender lengthFieldPrepender = new LengthFieldPrepender(Integer.BYTES);
-        ProtobufEncoder protobufEncoder = new ProtobufEncoder();
+        MonitoringMessageEncoder encoder = new MonitoringMessageEncoder();
         Bootstrap bootstrap = new Bootstrap()
             .group(eventLoopGroup)
             .channelFactory(NioSocketChannel::new)
+            .option(ChannelOption.ALLOCATOR, PooledByteBufAllocator.DEFAULT)
             .remoteAddress("127.0.0.1", 8080)
             .handler(new ChannelInitializer<>() {
                 @Override
                 protected void initChannel(Channel channelClient) {
-                    channelClient.pipeline().addLast(lengthFieldPrepender, protobufEncoder);
+                    channelClient.pipeline().addLast(encoder);
                 }
             });
 

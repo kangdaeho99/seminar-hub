@@ -2,6 +2,7 @@ package com.seminarhub.monitoring;
 
 import com.seminarhub.monitoring.model.ViewerSignalStore;
 import com.seminarhub.monitoring.protocol.MonitoringMessage;
+import com.seminarhub.monitoring.protocol.MonitoringMessageEncoder;
 import com.seminarhub.monitoring.protocol.ViewerSignalList;
 import com.seminarhub.monitoring.tcp.handler.ViewerSignalHandler;
 import io.netty.bootstrap.ServerBootstrap;
@@ -17,9 +18,7 @@ import io.netty.channel.group.DefaultChannelGroup;
 import io.netty.channel.nio.NioIoHandler;
 import io.netty.channel.socket.nio.NioServerSocketChannel;
 import io.netty.handler.codec.LengthFieldBasedFrameDecoder;
-import io.netty.handler.codec.LengthFieldPrepender;
 import io.netty.handler.codec.protobuf.ProtobufDecoder;
-import io.netty.handler.codec.protobuf.ProtobufEncoder;
 import java.time.Instant;
 import java.util.concurrent.TimeUnit;
 
@@ -42,8 +41,7 @@ public final class NettyServerApplication {
                             new LengthFieldBasedFrameDecoder(
                                 64 * 1024 + Integer.BYTES, 0, Integer.BYTES, 0, Integer.BYTES),
                             new ProtobufDecoder(MonitoringMessage.getDefaultInstance()),
-                            new LengthFieldPrepender(Integer.BYTES),
-                            new ProtobufEncoder(),
+                            new MonitoringMessageEncoder(),
                             new ViewerSignalHandler(store, subscribers, processing));
                     }
                 })

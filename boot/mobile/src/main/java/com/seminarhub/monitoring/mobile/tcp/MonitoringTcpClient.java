@@ -1,7 +1,9 @@
 package com.seminarhub.monitoring.mobile.tcp;
 
 import com.seminarhub.monitoring.protocol.MonitoringMessage;
+import com.seminarhub.monitoring.protocol.MonitoringMessageEncoder;
 import io.netty.bootstrap.Bootstrap;
+import io.netty.buffer.PooledByteBufAllocator;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelInitializer;
 import io.netty.channel.ChannelOption;
@@ -10,9 +12,7 @@ import io.netty.channel.MultiThreadIoEventLoopGroup;
 import io.netty.channel.nio.NioIoHandler;
 import io.netty.channel.socket.nio.NioSocketChannel;
 import io.netty.handler.codec.LengthFieldBasedFrameDecoder;
-import io.netty.handler.codec.LengthFieldPrepender;
 import io.netty.handler.codec.protobuf.ProtobufDecoder;
-import io.netty.handler.codec.protobuf.ProtobufEncoder;
 import io.netty.handler.timeout.ReadTimeoutHandler;
 import jakarta.annotation.PreDestroy;
 import java.util.concurrent.TimeUnit;
@@ -40,6 +40,7 @@ public final class MonitoringTcpClient {
         new Bootstrap()
             .group(eventLoopGroup)
             .channel(NioSocketChannel.class)
+            .option(ChannelOption.ALLOCATOR, PooledByteBufAllocator.DEFAULT)
             .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, 10_000)
             .handler(new ChannelInitializer<>() {
                 @Override
@@ -48,8 +49,7 @@ public final class MonitoringTcpClient {
                         new LengthFieldBasedFrameDecoder(
                             16 * 1024 * 1024 + Integer.BYTES, 0, Integer.BYTES, 0, Integer.BYTES),
                         new ProtobufDecoder(MonitoringMessage.getDefaultInstance()),
-                        new LengthFieldPrepender(Integer.BYTES),
-                        new ProtobufEncoder(),
+                        new MonitoringMessageEncoder(),
                         new ReadTimeoutHandler(tcp.readTimeoutSeconds()),
                         viewerSignalListHandler);
                 }
