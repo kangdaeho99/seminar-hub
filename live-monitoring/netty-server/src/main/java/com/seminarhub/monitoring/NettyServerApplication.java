@@ -6,6 +6,7 @@ import com.seminarhub.monitoring.protocol.MonitoringMessageEncoder;
 import com.seminarhub.monitoring.protocol.ViewerSignalList;
 import com.seminarhub.monitoring.tcp.handler.ViewerSignalHandler;
 import io.netty.bootstrap.ServerBootstrap;
+import io.netty.buffer.ByteBuf;
 import io.netty.buffer.PooledByteBufAllocator;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelInitializer;
@@ -30,6 +31,7 @@ public final class NettyServerApplication {
             EventLoop processing = eventLoops.next();
             ChannelGroup subscribers = new DefaultChannelGroup(processing);
             ViewerSignalStore store = new ViewerSignalStore();
+            PooledByteBufAllocator allocator = PooledByteBufAllocator.DEFAULT;
 
             Channel server = new ServerBootstrap()
                 .group(eventLoops)
@@ -41,12 +43,11 @@ public final class NettyServerApplication {
                             new LengthFieldBasedFrameDecoder(
                                 64 * 1024 + Integer.BYTES, 0, Integer.BYTES, 0, Integer.BYTES),
                             new ProtobufDecoder(MonitoringMessage.getDefaultInstance()),
-                            new MonitoringMessageEncoder(),
                             new ViewerSignalHandler(store, subscribers, processing));
                     }
                 })
                 .childOption(ChannelOption.AUTO_READ, true)
-                .childOption(ChannelOption.ALLOCATOR, PooledByteBufAllocator.DEFAULT)
+                .childOption(ChannelOption.ALLOCATOR, allocator)
                 .bind("127.0.0.1", 8080).sync().channel();
 
             processing.scheduleAtFixedRate(new Runnable() {
@@ -56,7 +57,9 @@ public final class NettyServerApplication {
                     MonitoringMessage snapshot = MonitoringMessage.newBuilder()
                         .setViewerSignalList(signals)
                         .build();
-                    subscribers.writeAndFlush(snapshot);
+                    ByteBuf frame = MonitoringMessageEncoder.encodeFrame(allocator, snapshot);
+                    // ChannelGroup이 채널마다 retainedDuplicate()로 같은 프레임을 공유한다.
+                    subscribers.writeAndFlush(frame);
                 }
             }, 1, 1, TimeUnit.SECONDS);
 
